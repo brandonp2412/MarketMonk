@@ -58,6 +58,7 @@ extension _PortfolioDesktopView on PortfolioPageState {
                       '${positions.length} $positionLabel · $currencyCount $currencyLabel',
                   leading: ProfilePicker(
                     key: const Key('portfolio-profile-picker'),
+                    allowCombined: true,
                     onExport: expandedActions
                         ? null
                         : () => runDetachedTask(
@@ -185,7 +186,12 @@ extension _PortfolioDesktopView on PortfolioPageState {
                       detail: historyPending
                           ? ' '
                           : switch (true) {
-                              _ when _returnCutoff != null =>
+                              _
+                                  when _returnCutoff != null ||
+                                      sorted.any(
+                                        (holding) =>
+                                            holding.symbol.startsWith('cash:'),
+                                      ) =>
                                 'Cash · ${fmtCurrency(sorted.where((holding) => holding.isCash).fold<double>(0, (sum, holding) => sum + holding.value))}',
                               _ when cashBalance == null =>
                                 context.l10n.text('Open stock positions'),
@@ -261,7 +267,7 @@ extension _PortfolioDesktopView on PortfolioPageState {
                                 Text(
                                   _returnCutoff == null
                                       ? context.l10n.text(
-                                          'How your stock portfolio is distributed',
+                                          'How your portfolio is distributed',
                                         )
                                       : DateFormat.yMMMd().format(
                                           _returnCutoff!,

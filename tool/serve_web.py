@@ -130,6 +130,14 @@ def nasdaq_data(path, params):
     return result["data"]
 
 
+def nasdaq_quote_data(path, params):
+    # Nasdaq distinguishes ETFs from equities, even for the same quote route.
+    try:
+        return nasdaq_data(path, {**params, "assetclass": "stocks"})
+    except ValueError:
+        return nasdaq_data(path, {**params, "assetclass": "etf"})
+
+
 def search_fallback(query):
     data = nasdaq_data("/api/autocomplete/slookup/10", {"search": query})
     quotes = []
@@ -180,9 +188,9 @@ def chart_fallback(symbol, parameters):
     use_intraday = interval in ("1m", "2m", "5m", "15m", "30m") and (until - since).days < 2
     bars = []
     if use_intraday:
-        data = nasdaq_data(
+        data = nasdaq_quote_data(
             "/api/quote/" + urllib.parse.quote(symbol, safe="") + "/chart",
-            {"assetclass": "stocks"},
+            {},
         )
         for point in data.get("chart") or []:
             stamp = point.get("x")
@@ -190,10 +198,9 @@ def chart_fallback(symbol, parameters):
             if isinstance(stamp, (int, float)) and price is not None and price > 0:
                 bars.append((int(stamp) // 1000, price, price, price, price, 0))
     else:
-        data = nasdaq_data(
+        data = nasdaq_quote_data(
             "/api/quote/" + urllib.parse.quote(symbol, safe="") + "/historical",
             {
-                "assetclass": "stocks",
                 "limit": "5000",
                 "fromdate": since.strftime("%Y-%m-%d"),
                 "todate": until.strftime("%Y-%m-%d"),

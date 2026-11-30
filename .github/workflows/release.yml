@@ -50,7 +50,7 @@ jobs:
     if: ${{ !cancelled() }}
     name: Screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -82,13 +82,14 @@ jobs:
 
       - name: Capture all screenshot profiles
         run: |
-          python scripts/capture-screenshots.py --web build/web --output "$RUNNER_TEMP/flex-screenshots"
+          python scripts/capture-screenshots.py --web build/web --output "$RUNNER_TEMP/marketmonk-screenshots"
+          python scripts/capture-screenshots.py --web build/web --output "$RUNNER_TEMP/marketmonk-screenshots" --full --gallery "$RUNNER_TEMP/marketmonk-gallery"
 
       - name: Upload phoneScreenshots
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screenshots-phoneScreenshots
-          path: ${{ runner.temp }}/flex-screenshots/phoneScreenshots
+          path: ${{ runner.temp }}/marketmonk-screenshots/phoneScreenshots
           if-no-files-found: error
           retention-days: 7
 
@@ -96,7 +97,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screenshots-sevenInchScreenshots
-          path: ${{ runner.temp }}/flex-screenshots/sevenInchScreenshots
+          path: ${{ runner.temp }}/marketmonk-screenshots/sevenInchScreenshots
           if-no-files-found: error
           retention-days: 7
 
@@ -104,7 +105,15 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screenshots-tenInchScreenshots
-          path: ${{ runner.temp }}/flex-screenshots/tenInchScreenshots
+          path: ${{ runner.temp }}/marketmonk-screenshots/tenInchScreenshots
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload full screenshot gallery
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: marketmonk-screenshot-gallery
+          path: ${{ runner.temp }}/marketmonk-gallery
           if-no-files-found: error
           retention-days: 7
 
@@ -113,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screenshot-failure
-          path: ${{ runner.temp }}/flex-screenshots/**/*-debug.png
+          path: ${{ runner.temp }}/marketmonk-screenshots/**/*-debug.png
           if-no-files-found: ignore
           retention-days: 3
 

@@ -137,7 +137,7 @@ class _MarketLineChartRenderer extends ChartRenderer
   final String _accessibilityLabel;
   final String? _accessibilityValue;
 
-  const _MarketLineChartRenderer({
+  _MarketLineChartRenderer({
     required this.series,
     required this.candles,
     required this.loading,
@@ -161,28 +161,28 @@ class _MarketLineChartRenderer extends ChartRenderer
   })  : _accessibilityLabel = accessibilityLabel,
         _accessibilityValue = accessibilityValue;
 
-  List<Object> get dataSignature => [
-        loading,
-        uniformXCount ?? -1,
-        showGridlines,
-        fillChartArea,
-        for (final candle in candles)
-          (
-            candle.column,
-            candle.seriesIndex,
-            candle.sampled,
-            candle.open,
-            candle.high,
-            candle.low,
-            candle.close,
-          ),
-        ...xLabels.map((label) => (label.x, label.column, label.text)),
-        for (final line in series) ...[
-          line.name,
-          for (final point in line.points)
-            (point.x, point.y, point.column, point.comparisonValue),
-        ],
-      ];
+  late final List<Object> dataSignature = [
+    loading,
+    uniformXCount ?? -1,
+    showGridlines,
+    fillChartArea,
+    for (final candle in candles)
+      (
+        candle.column,
+        candle.seriesIndex,
+        candle.sampled,
+        candle.open,
+        candle.high,
+        candle.low,
+        candle.close,
+      ),
+    ...xLabels.map((label) => (label.x, label.column, label.text)),
+    for (final line in series) ...[
+      line.name,
+      for (final point in line.points)
+        (point.x, point.y, point.column, point.comparisonValue),
+    ],
+  ];
 
   _MarketLineChartRenderer zoomTo(int start, int end) {
     final visibleSeries = <MarketLineChartSeries>[];
@@ -224,18 +224,25 @@ class _MarketLineChartRenderer extends ChartRenderer
     }
     final visibleCandles = <MarketCandlePoint>[];
     final seenSeries = <int>{};
+    final candleBaselines = <int, ({bool compare, double firstY})?>{};
     for (final candle in candles) {
       if (candle.column < start || candle.column > end) continue;
-      final line = series[candle.seriesIndex];
-      final selected = [
-        for (var i = 0; i < line.points.length; i++)
-          if ((line.points[i].column ?? i) >= start &&
-              (line.points[i].column ?? i) <= end)
-            line.points[i],
-      ];
-      if (selected.isEmpty) continue;
-      final compare = selected.any((point) => point.comparisonValue != null);
-      final firstY = selected.first.y;
+      final baseline = candleBaselines.putIfAbsent(candle.seriesIndex, () {
+        final line = series[candle.seriesIndex];
+        MarketLineChartPoint? first;
+        var compare = false;
+        for (var i = 0; i < line.points.length; i++) {
+          final point = line.points[i];
+          final column = point.column ?? i;
+          if (column < start || column > end) continue;
+          first ??= point;
+          compare |= point.comparisonValue != null;
+        }
+        return first == null ? null : (compare: compare, firstY: first.y);
+      });
+      if (baseline == null) continue;
+      final compare = baseline.compare;
+      final firstY = baseline.firstY;
       final divisor = 1 + firstY / 100;
       double rebase(double value) =>
           compare && divisor.abs() > 1e-9 ? (value - firstY) / divisor : value;
@@ -312,12 +319,21 @@ class _MarketLineChartRenderer extends ChartRenderer
     return false;
   }
 
-  (double, double) get _xBounds {
+  // The renderer is a snapshot of the chart data. Compute the domain once,
+  // not for each projected point, scene mark, axis label or animation frame.
+  late final (double, double) _xBounds = _computeXBounds();
+
+  (double, double) _computeXBounds() {
     if (xAxisBounds != null) return xAxisBounds!;
-    final points = _allPoints;
-    if (points.isEmpty) return (0, 1);
-    final minX = points.map((point) => point.x).reduce(min);
-    final maxX = points.map((point) => point.x).reduce(max);
+    var minX = double.infinity;
+    var maxX = double.negativeInfinity;
+    for (final line in series) {
+      for (final point in line.points) {
+        minX = min(minX, point.x);
+        maxX = max(maxX, point.x);
+      }
+    }
+    if (minX == double.infinity) return (0, 1);
     return maxX == minX ? (minX - 0.5, maxX + 0.5) : (minX, maxX);
   }
 
@@ -494,7 +510,10 @@ class _MarketLineChartRenderer extends ChartRenderer
     }
   }
 
-  List<MarketLineChartSeries> get _displaySeries {
+  late final List<MarketLineChartSeries> _displaySeries =
+      _computeDisplaySeries();
+
+  List<MarketLineChartSeries> _computeDisplaySeries() {
     if (!showRollingAverage) return series;
     return series.map((line) {
       var total = 0.0;

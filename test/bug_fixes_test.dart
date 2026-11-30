@@ -188,6 +188,26 @@ void main() {
       expect(position.avgCost, closeTo(150, 0.001));
     });
 
+    test('fractional roundoff does not reopen a closed position', () {
+      final positions = computePositions(
+        [
+          trade(id: 1, quantity: 0.1, price: 100, date: DateTime(2025, 1, 1)),
+          trade(id: 2, quantity: 0.2, price: 100, date: DateTime(2025, 1, 2)),
+          trade(id: 3, quantity: -0.3, price: 120, date: DateTime(2025, 2, 1)),
+        ],
+        {'AAPL': 210},
+      );
+      expect(positions, isEmpty);
+    });
+
+    test('genuinely small open positions remain visible', () {
+      final positions = computePositions(
+        [trade(id: 1, quantity: 1e-12, price: 100, date: DateTime(2025, 1, 1))],
+        {'AAPL': 210},
+      );
+      expect(positions.single.netShares, 1e-12);
+    });
+
     test('fully closed position resets cost basis before reopening', () {
       final position = computePositions(
         [

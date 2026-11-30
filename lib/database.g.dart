@@ -3188,6 +3188,628 @@ class QuoteCurrencyChangesCompanion
   }
 }
 
+class $ManualCashHoldingsTable extends ManualCashHoldings
+    with TableInfo<$ManualCashHoldingsTable, ManualCashHolding> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ManualCashHoldingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _profileIdMeta =
+      const VerificationMeta('profileId');
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+      'profile_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES profiles (id) ON DELETE CASCADE'));
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      additionalChecks:
+          GeneratedColumn.checkTextLength(minTextLength: 3, maxTextLength: 3),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true);
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+      'label', aliasedName, true,
+      additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 120),
+      type: DriftSqlType.string,
+      requiredDuringInsert: false);
+  static const VerificationMeta _interestRateMeta =
+      const VerificationMeta('interestRate');
+  @override
+  late final GeneratedColumn<double> interestRate = GeneratedColumn<double>(
+      'interest_rate', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, profileId, currency, label, interestRate];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'manual_cash_holdings';
+  @override
+  VerificationContext validateIntegrity(Insertable<ManualCashHolding> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(_profileIdMeta,
+          profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta));
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+          _labelMeta, label.isAcceptableOrUnknown(data['label']!, _labelMeta));
+    }
+    if (data.containsKey('interest_rate')) {
+      context.handle(
+          _interestRateMeta,
+          interestRate.isAcceptableOrUnknown(
+              data['interest_rate']!, _interestRateMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ManualCashHolding map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ManualCashHolding(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      profileId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}profile_id'])!,
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      label: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}label']),
+      interestRate: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}interest_rate']),
+    );
+  }
+
+  @override
+  $ManualCashHoldingsTable createAlias(String alias) {
+    return $ManualCashHoldingsTable(attachedDatabase, alias);
+  }
+}
+
+class ManualCashHolding extends DataClass
+    implements Insertable<ManualCashHolding> {
+  final int id;
+  final String profileId;
+  final String currency;
+  final String? label;
+  final double? interestRate;
+  const ManualCashHolding(
+      {required this.id,
+      required this.profileId,
+      required this.currency,
+      this.label,
+      this.interestRate});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || interestRate != null) {
+      map['interest_rate'] = Variable<double>(interestRate);
+    }
+    return map;
+  }
+
+  ManualCashHoldingsCompanion toCompanion(bool nullToAbsent) {
+    return ManualCashHoldingsCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      currency: Value(currency),
+      label:
+          label == null && nullToAbsent ? const Value.absent() : Value(label),
+      interestRate: interestRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestRate),
+    );
+  }
+
+  factory ManualCashHolding.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ManualCashHolding(
+      id: serializer.fromJson<int>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      currency: serializer.fromJson<String>(json['currency']),
+      label: serializer.fromJson<String?>(json['label']),
+      interestRate: serializer.fromJson<double?>(json['interestRate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'currency': serializer.toJson<String>(currency),
+      'label': serializer.toJson<String?>(label),
+      'interestRate': serializer.toJson<double?>(interestRate),
+    };
+  }
+
+  ManualCashHolding copyWith(
+          {int? id,
+          String? profileId,
+          String? currency,
+          Value<String?> label = const Value.absent(),
+          Value<double?> interestRate = const Value.absent()}) =>
+      ManualCashHolding(
+        id: id ?? this.id,
+        profileId: profileId ?? this.profileId,
+        currency: currency ?? this.currency,
+        label: label.present ? label.value : this.label,
+        interestRate:
+            interestRate.present ? interestRate.value : this.interestRate,
+      );
+  ManualCashHolding copyWithCompanion(ManualCashHoldingsCompanion data) {
+    return ManualCashHolding(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      label: data.label.present ? data.label.value : this.label,
+      interestRate: data.interestRate.present
+          ? data.interestRate.value
+          : this.interestRate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualCashHolding(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('currency: $currency, ')
+          ..write('label: $label, ')
+          ..write('interestRate: $interestRate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, profileId, currency, label, interestRate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ManualCashHolding &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.currency == this.currency &&
+          other.label == this.label &&
+          other.interestRate == this.interestRate);
+}
+
+class ManualCashHoldingsCompanion extends UpdateCompanion<ManualCashHolding> {
+  final Value<int> id;
+  final Value<String> profileId;
+  final Value<String> currency;
+  final Value<String?> label;
+  final Value<double?> interestRate;
+  const ManualCashHoldingsCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.label = const Value.absent(),
+    this.interestRate = const Value.absent(),
+  });
+  ManualCashHoldingsCompanion.insert({
+    this.id = const Value.absent(),
+    required String profileId,
+    required String currency,
+    this.label = const Value.absent(),
+    this.interestRate = const Value.absent(),
+  })  : profileId = Value(profileId),
+        currency = Value(currency);
+  static Insertable<ManualCashHolding> custom({
+    Expression<int>? id,
+    Expression<String>? profileId,
+    Expression<String>? currency,
+    Expression<String>? label,
+    Expression<double>? interestRate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (currency != null) 'currency': currency,
+      if (label != null) 'label': label,
+      if (interestRate != null) 'interest_rate': interestRate,
+    });
+  }
+
+  ManualCashHoldingsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? profileId,
+      Value<String>? currency,
+      Value<String?>? label,
+      Value<double?>? interestRate}) {
+    return ManualCashHoldingsCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      currency: currency ?? this.currency,
+      label: label ?? this.label,
+      interestRate: interestRate ?? this.interestRate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (interestRate.present) {
+      map['interest_rate'] = Variable<double>(interestRate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualCashHoldingsCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('currency: $currency, ')
+          ..write('label: $label, ')
+          ..write('interestRate: $interestRate')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ManualCashAdjustmentsTable extends ManualCashAdjustments
+    with TableInfo<$ManualCashAdjustmentsTable, ManualCashAdjustment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ManualCashAdjustmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _holdingIdMeta =
+      const VerificationMeta('holdingId');
+  @override
+  late final GeneratedColumn<int> holdingId = GeneratedColumn<int>(
+      'holding_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES manual_cash_holdings (id) ON DELETE CASCADE'));
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+      'day', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _isInterestMeta =
+      const VerificationMeta('isInterest');
+  @override
+  late final GeneratedColumn<bool> isInterest = GeneratedColumn<bool>(
+      'is_interest', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_interest" IN (0, 1))'));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, holdingId, day, amount, isInterest];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'manual_cash_adjustments';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<ManualCashAdjustment> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('holding_id')) {
+      context.handle(_holdingIdMeta,
+          holdingId.isAcceptableOrUnknown(data['holding_id']!, _holdingIdMeta));
+    } else if (isInserting) {
+      context.missing(_holdingIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+          _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('is_interest')) {
+      context.handle(
+          _isInterestMeta,
+          isInterest.isAcceptableOrUnknown(
+              data['is_interest']!, _isInterestMeta));
+    } else if (isInserting) {
+      context.missing(_isInterestMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ManualCashAdjustment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ManualCashAdjustment(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      holdingId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}holding_id'])!,
+      day: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}day'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
+      isInterest: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_interest'])!,
+    );
+  }
+
+  @override
+  $ManualCashAdjustmentsTable createAlias(String alias) {
+    return $ManualCashAdjustmentsTable(attachedDatabase, alias);
+  }
+}
+
+class ManualCashAdjustment extends DataClass
+    implements Insertable<ManualCashAdjustment> {
+  final int id;
+  final int holdingId;
+  final int day;
+  final double amount;
+  final bool isInterest;
+  const ManualCashAdjustment(
+      {required this.id,
+      required this.holdingId,
+      required this.day,
+      required this.amount,
+      required this.isInterest});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['holding_id'] = Variable<int>(holdingId);
+    map['day'] = Variable<int>(day);
+    map['amount'] = Variable<double>(amount);
+    map['is_interest'] = Variable<bool>(isInterest);
+    return map;
+  }
+
+  ManualCashAdjustmentsCompanion toCompanion(bool nullToAbsent) {
+    return ManualCashAdjustmentsCompanion(
+      id: Value(id),
+      holdingId: Value(holdingId),
+      day: Value(day),
+      amount: Value(amount),
+      isInterest: Value(isInterest),
+    );
+  }
+
+  factory ManualCashAdjustment.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ManualCashAdjustment(
+      id: serializer.fromJson<int>(json['id']),
+      holdingId: serializer.fromJson<int>(json['holdingId']),
+      day: serializer.fromJson<int>(json['day']),
+      amount: serializer.fromJson<double>(json['amount']),
+      isInterest: serializer.fromJson<bool>(json['isInterest']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'holdingId': serializer.toJson<int>(holdingId),
+      'day': serializer.toJson<int>(day),
+      'amount': serializer.toJson<double>(amount),
+      'isInterest': serializer.toJson<bool>(isInterest),
+    };
+  }
+
+  ManualCashAdjustment copyWith(
+          {int? id,
+          int? holdingId,
+          int? day,
+          double? amount,
+          bool? isInterest}) =>
+      ManualCashAdjustment(
+        id: id ?? this.id,
+        holdingId: holdingId ?? this.holdingId,
+        day: day ?? this.day,
+        amount: amount ?? this.amount,
+        isInterest: isInterest ?? this.isInterest,
+      );
+  ManualCashAdjustment copyWithCompanion(ManualCashAdjustmentsCompanion data) {
+    return ManualCashAdjustment(
+      id: data.id.present ? data.id.value : this.id,
+      holdingId: data.holdingId.present ? data.holdingId.value : this.holdingId,
+      day: data.day.present ? data.day.value : this.day,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      isInterest:
+          data.isInterest.present ? data.isInterest.value : this.isInterest,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualCashAdjustment(')
+          ..write('id: $id, ')
+          ..write('holdingId: $holdingId, ')
+          ..write('day: $day, ')
+          ..write('amount: $amount, ')
+          ..write('isInterest: $isInterest')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, holdingId, day, amount, isInterest);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ManualCashAdjustment &&
+          other.id == this.id &&
+          other.holdingId == this.holdingId &&
+          other.day == this.day &&
+          other.amount == this.amount &&
+          other.isInterest == this.isInterest);
+}
+
+class ManualCashAdjustmentsCompanion
+    extends UpdateCompanion<ManualCashAdjustment> {
+  final Value<int> id;
+  final Value<int> holdingId;
+  final Value<int> day;
+  final Value<double> amount;
+  final Value<bool> isInterest;
+  const ManualCashAdjustmentsCompanion({
+    this.id = const Value.absent(),
+    this.holdingId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.isInterest = const Value.absent(),
+  });
+  ManualCashAdjustmentsCompanion.insert({
+    this.id = const Value.absent(),
+    required int holdingId,
+    required int day,
+    required double amount,
+    required bool isInterest,
+  })  : holdingId = Value(holdingId),
+        day = Value(day),
+        amount = Value(amount),
+        isInterest = Value(isInterest);
+  static Insertable<ManualCashAdjustment> custom({
+    Expression<int>? id,
+    Expression<int>? holdingId,
+    Expression<int>? day,
+    Expression<double>? amount,
+    Expression<bool>? isInterest,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (holdingId != null) 'holding_id': holdingId,
+      if (day != null) 'day': day,
+      if (amount != null) 'amount': amount,
+      if (isInterest != null) 'is_interest': isInterest,
+    });
+  }
+
+  ManualCashAdjustmentsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? holdingId,
+      Value<int>? day,
+      Value<double>? amount,
+      Value<bool>? isInterest}) {
+    return ManualCashAdjustmentsCompanion(
+      id: id ?? this.id,
+      holdingId: holdingId ?? this.holdingId,
+      day: day ?? this.day,
+      amount: amount ?? this.amount,
+      isInterest: isInterest ?? this.isInterest,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (holdingId.present) {
+      map['holding_id'] = Variable<int>(holdingId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (isInterest.present) {
+      map['is_interest'] = Variable<bool>(isInterest.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ManualCashAdjustmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('holdingId: $holdingId, ')
+          ..write('day: $day, ')
+          ..write('amount: $amount, ')
+          ..write('isInterest: $isInterest')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$Database extends GeneratedDatabase {
   _$Database(QueryExecutor e) : super(e);
   $DatabaseManager get managers => $DatabaseManager(this);
@@ -3202,6 +3824,10 @@ abstract class _$Database extends GeneratedDatabase {
   late final $SymbolMetadataTable symbolMetadata = $SymbolMetadataTable(this);
   late final $QuoteCurrencyChangesTable quoteCurrencyChanges =
       $QuoteCurrencyChangesTable(this);
+  late final $ManualCashHoldingsTable manualCashHoldings =
+      $ManualCashHoldingsTable(this);
+  late final $ManualCashAdjustmentsTable manualCashAdjustments =
+      $ManualCashAdjustmentsTable(this);
   late final Index idxUnifiedProfilesSortOrder = Index(
       'idx_unified_profiles_sort_order',
       'CREATE INDEX idx_unified_profiles_sort_order ON profiles (sort_order)');
@@ -3211,6 +3837,9 @@ abstract class _$Database extends GeneratedDatabase {
   late final Index idxQuoteCurrencyChangesSymbolDate = Index(
       'idx_quote_currency_changes_symbol_date',
       'CREATE INDEX idx_quote_currency_changes_symbol_date ON quote_currency_changes (symbol, observed_at)');
+  late final Index idxManualCashAdjustmentsHoldingDay = Index(
+      'idx_manual_cash_adjustments_holding_day',
+      'CREATE INDEX idx_manual_cash_adjustments_holding_day ON manual_cash_adjustments (holding_id, day)');
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3225,9 +3854,12 @@ abstract class _$Database extends GeneratedDatabase {
         candles,
         symbolMetadata,
         quoteCurrencyChanges,
+        manualCashHoldings,
+        manualCashAdjustments,
         idxUnifiedProfilesSortOrder,
         idxUnifiedTradesProfileSymbolDate,
-        idxQuoteCurrencyChangesSymbolDate
+        idxQuoteCurrencyChangesSymbolDate,
+        idxManualCashAdjustmentsHoldingDay
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -3258,6 +3890,20 @@ abstract class _$Database extends GeneratedDatabase {
                 limitUpdateKind: UpdateKind.delete),
             result: [
               TableUpdate('ibkr_cache_entries', kind: UpdateKind.delete),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('profiles',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('manual_cash_holdings', kind: UpdateKind.delete),
+            ],
+          ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('manual_cash_holdings',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('manual_cash_adjustments', kind: UpdateKind.delete),
             ],
           ),
         ],
@@ -3337,6 +3983,22 @@ final class $$ProfilesTableReferences
 
     final cache =
         $_typedResult.readTableOrNull(_ibkrCacheEntriesRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$ManualCashHoldingsTable, List<ManualCashHolding>>
+      _manualCashHoldingsRefsTable(_$Database db) =>
+          MultiTypedResultKey.fromTable(db.manualCashHoldings,
+              aliasName: 'profiles__id__manual_cash_holdings__profile_id');
+
+  $$ManualCashHoldingsTableProcessedTableManager get manualCashHoldingsRefs {
+    final manager = $$ManualCashHoldingsTableTableManager(
+            $_db, $_db.manualCashHoldings)
+        .filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_manualCashHoldingsRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -3439,6 +4101,27 @@ class $$ProfilesTableFilterComposer
             $$IbkrCacheEntriesTableFilterComposer(
               $db: $db,
               $table: $db.ibkrCacheEntries,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> manualCashHoldingsRefs(
+      Expression<bool> Function($$ManualCashHoldingsTableFilterComposer f) f) {
+    final $$ManualCashHoldingsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.manualCashHoldings,
+        getReferencedColumn: (t) => t.profileId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ManualCashHoldingsTableFilterComposer(
+              $db: $db,
+              $table: $db.manualCashHoldings,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -3574,6 +4257,28 @@ class $$ProfilesTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> manualCashHoldingsRefs<T extends Object>(
+      Expression<T> Function($$ManualCashHoldingsTableAnnotationComposer a) f) {
+    final $$ManualCashHoldingsTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.manualCashHoldings,
+            getReferencedColumn: (t) => t.profileId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$ManualCashHoldingsTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.manualCashHoldings,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$ProfilesTableTableManager extends RootTableManager<
@@ -3591,7 +4296,8 @@ class $$ProfilesTableTableManager extends RootTableManager<
         {bool appStateRefs,
         bool tradesRefs,
         bool ibkrSettingsRefs,
-        bool ibkrCacheEntriesRefs})> {
+        bool ibkrCacheEntriesRefs,
+        bool manualCashHoldingsRefs})> {
   $$ProfilesTableTableManager(_$Database db, $ProfilesTable table)
       : super(TableManagerState(
           db: db,
@@ -3640,14 +4346,16 @@ class $$ProfilesTableTableManager extends RootTableManager<
               {appStateRefs = false,
               tradesRefs = false,
               ibkrSettingsRefs = false,
-              ibkrCacheEntriesRefs = false}) {
+              ibkrCacheEntriesRefs = false,
+              manualCashHoldingsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (appStateRefs) db.appState,
                 if (tradesRefs) db.trades,
                 if (ibkrSettingsRefs) db.ibkrSettings,
-                if (ibkrCacheEntriesRefs) db.ibkrCacheEntries
+                if (ibkrCacheEntriesRefs) db.ibkrCacheEntries,
+                if (manualCashHoldingsRefs) db.manualCashHoldings
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -3704,6 +4412,21 @@ class $$ProfilesTableTableManager extends RootTableManager<
                                 .ibkrCacheEntriesRefs,
                         currentColumn: 'id',
                         referencedColumn: 'profile_id',
+                        typedResults: items),
+                  if (manualCashHoldingsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            StoredProfile,
+                            $ProfilesTable,
+                            ManualCashHolding,
+                            $ManualCashHoldingsTable>(
+                        currentTable: table,
+                        referencedTable: $$ProfilesTableReferences
+                            ._manualCashHoldingsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$ProfilesTableReferences(db, table, p0)
+                                .manualCashHoldingsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'profile_id',
                         typedResults: items)
                 ];
               },
@@ -3727,7 +4450,8 @@ typedef $$ProfilesTableProcessedTableManager = ProcessedTableManager<
         {bool appStateRefs,
         bool tradesRefs,
         bool ibkrSettingsRefs,
-        bool ibkrCacheEntriesRefs})>;
+        bool ibkrCacheEntriesRefs,
+        bool manualCashHoldingsRefs})>;
 typedef $$AppStateTableCreateCompanionBuilder = AppStateCompanion Function({
   Value<int> id,
   Value<String?> activeProfileId,
@@ -5668,6 +6392,643 @@ typedef $$QuoteCurrencyChangesTableProcessedTableManager
         ),
         StoredQuoteCurrencyChange,
         PrefetchHooks Function()>;
+typedef $$ManualCashHoldingsTableCreateCompanionBuilder
+    = ManualCashHoldingsCompanion Function({
+  Value<int> id,
+  required String profileId,
+  required String currency,
+  Value<String?> label,
+  Value<double?> interestRate,
+});
+typedef $$ManualCashHoldingsTableUpdateCompanionBuilder
+    = ManualCashHoldingsCompanion Function({
+  Value<int> id,
+  Value<String> profileId,
+  Value<String> currency,
+  Value<String?> label,
+  Value<double?> interestRate,
+});
+
+final class $$ManualCashHoldingsTableReferences extends BaseReferences<
+    _$Database, $ManualCashHoldingsTable, ManualCashHolding> {
+  $$ManualCashHoldingsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProfilesTable _profileIdTable(_$Database db) =>
+      db.profiles.createAlias('manual_cash_holdings__profile_id__profiles__id');
+
+  $$ProfilesTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfilesTableTableManager($_db, $_db.profiles)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static MultiTypedResultKey<$ManualCashAdjustmentsTable,
+      List<ManualCashAdjustment>> _manualCashAdjustmentsRefsTable(
+          _$Database db) =>
+      MultiTypedResultKey.fromTable(db.manualCashAdjustments,
+          aliasName:
+              'manual_cash_holdings__id__manual_cash_adjustments__holding_id');
+
+  $$ManualCashAdjustmentsTableProcessedTableManager
+      get manualCashAdjustmentsRefs {
+    final manager = $$ManualCashAdjustmentsTableTableManager(
+            $_db, $_db.manualCashAdjustments)
+        .filter((f) => f.holdingId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_manualCashAdjustmentsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$ManualCashHoldingsTableFilterComposer
+    extends Composer<_$Database, $ManualCashHoldingsTable> {
+  $$ManualCashHoldingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get label => $composableBuilder(
+      column: $table.label, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get interestRate => $composableBuilder(
+      column: $table.interestRate, builder: (column) => ColumnFilters(column));
+
+  $$ProfilesTableFilterComposer get profileId {
+    final $$ProfilesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.profileId,
+        referencedTable: $db.profiles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProfilesTableFilterComposer(
+              $db: $db,
+              $table: $db.profiles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  Expression<bool> manualCashAdjustmentsRefs(
+      Expression<bool> Function($$ManualCashAdjustmentsTableFilterComposer f)
+          f) {
+    final $$ManualCashAdjustmentsTableFilterComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.manualCashAdjustments,
+            getReferencedColumn: (t) => t.holdingId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$ManualCashAdjustmentsTableFilterComposer(
+                  $db: $db,
+                  $table: $db.manualCashAdjustments,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$ManualCashHoldingsTableOrderingComposer
+    extends Composer<_$Database, $ManualCashHoldingsTable> {
+  $$ManualCashHoldingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get label => $composableBuilder(
+      column: $table.label, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get interestRate => $composableBuilder(
+      column: $table.interestRate,
+      builder: (column) => ColumnOrderings(column));
+
+  $$ProfilesTableOrderingComposer get profileId {
+    final $$ProfilesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.profileId,
+        referencedTable: $db.profiles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProfilesTableOrderingComposer(
+              $db: $db,
+              $table: $db.profiles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ManualCashHoldingsTableAnnotationComposer
+    extends Composer<_$Database, $ManualCashHoldingsTable> {
+  $$ManualCashHoldingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<double> get interestRate => $composableBuilder(
+      column: $table.interestRate, builder: (column) => column);
+
+  $$ProfilesTableAnnotationComposer get profileId {
+    final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.profileId,
+        referencedTable: $db.profiles,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ProfilesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.profiles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  Expression<T> manualCashAdjustmentsRefs<T extends Object>(
+      Expression<T> Function($$ManualCashAdjustmentsTableAnnotationComposer a)
+          f) {
+    final $$ManualCashAdjustmentsTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.manualCashAdjustments,
+            getReferencedColumn: (t) => t.holdingId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$ManualCashAdjustmentsTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.manualCashAdjustments,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$ManualCashHoldingsTableTableManager extends RootTableManager<
+    _$Database,
+    $ManualCashHoldingsTable,
+    ManualCashHolding,
+    $$ManualCashHoldingsTableFilterComposer,
+    $$ManualCashHoldingsTableOrderingComposer,
+    $$ManualCashHoldingsTableAnnotationComposer,
+    $$ManualCashHoldingsTableCreateCompanionBuilder,
+    $$ManualCashHoldingsTableUpdateCompanionBuilder,
+    (ManualCashHolding, $$ManualCashHoldingsTableReferences),
+    ManualCashHolding,
+    PrefetchHooks Function({bool profileId, bool manualCashAdjustmentsRefs})> {
+  $$ManualCashHoldingsTableTableManager(
+      _$Database db, $ManualCashHoldingsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ManualCashHoldingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ManualCashHoldingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ManualCashHoldingsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> profileId = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<String?> label = const Value.absent(),
+            Value<double?> interestRate = const Value.absent(),
+          }) =>
+              ManualCashHoldingsCompanion(
+            id: id,
+            profileId: profileId,
+            currency: currency,
+            label: label,
+            interestRate: interestRate,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String profileId,
+            required String currency,
+            Value<String?> label = const Value.absent(),
+            Value<double?> interestRate = const Value.absent(),
+          }) =>
+              ManualCashHoldingsCompanion.insert(
+            id: id,
+            profileId: profileId,
+            currency: currency,
+            label: label,
+            interestRate: interestRate,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ManualCashHoldingsTable, ManualCashHolding>(
+                        table),
+                    $$ManualCashHoldingsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: (
+              {profileId = false, manualCashAdjustmentsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (manualCashAdjustmentsRefs) db.manualCashAdjustments
+              ],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (profileId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.profileId,
+                    referencedTable:
+                        $$ManualCashHoldingsTableReferences._profileIdTable(db),
+                    referencedColumn: $$ManualCashHoldingsTableReferences
+                        ._profileIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (manualCashAdjustmentsRefs)
+                    await $_getPrefetchedDataByColumns<
+                            ManualCashHolding,
+                            $ManualCashHoldingsTable,
+                            ManualCashAdjustment,
+                            $ManualCashAdjustmentsTable>(
+                        currentTable: table,
+                        referencedTable: $$ManualCashHoldingsTableReferences
+                            ._manualCashAdjustmentsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$ManualCashHoldingsTableReferences(db, table, p0)
+                                .manualCashAdjustmentsRefs,
+                        currentColumn: 'id',
+                        referencedColumn: 'holding_id',
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$ManualCashHoldingsTableProcessedTableManager = ProcessedTableManager<
+    _$Database,
+    $ManualCashHoldingsTable,
+    ManualCashHolding,
+    $$ManualCashHoldingsTableFilterComposer,
+    $$ManualCashHoldingsTableOrderingComposer,
+    $$ManualCashHoldingsTableAnnotationComposer,
+    $$ManualCashHoldingsTableCreateCompanionBuilder,
+    $$ManualCashHoldingsTableUpdateCompanionBuilder,
+    (ManualCashHolding, $$ManualCashHoldingsTableReferences),
+    ManualCashHolding,
+    PrefetchHooks Function({bool profileId, bool manualCashAdjustmentsRefs})>;
+typedef $$ManualCashAdjustmentsTableCreateCompanionBuilder
+    = ManualCashAdjustmentsCompanion Function({
+  Value<int> id,
+  required int holdingId,
+  required int day,
+  required double amount,
+  required bool isInterest,
+});
+typedef $$ManualCashAdjustmentsTableUpdateCompanionBuilder
+    = ManualCashAdjustmentsCompanion Function({
+  Value<int> id,
+  Value<int> holdingId,
+  Value<int> day,
+  Value<double> amount,
+  Value<bool> isInterest,
+});
+
+final class $$ManualCashAdjustmentsTableReferences extends BaseReferences<
+    _$Database, $ManualCashAdjustmentsTable, ManualCashAdjustment> {
+  $$ManualCashAdjustmentsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $ManualCashHoldingsTable _holdingIdTable(_$Database db) =>
+      db.manualCashHoldings.createAlias(
+          'manual_cash_adjustments__holding_id__manual_cash_holdings__id');
+
+  $$ManualCashHoldingsTableProcessedTableManager get holdingId {
+    final $_column = $_itemColumn<int>('holding_id')!;
+
+    final manager =
+        $$ManualCashHoldingsTableTableManager($_db, $_db.manualCashHoldings)
+            .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_holdingIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$ManualCashAdjustmentsTableFilterComposer
+    extends Composer<_$Database, $ManualCashAdjustmentsTable> {
+  $$ManualCashAdjustmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isInterest => $composableBuilder(
+      column: $table.isInterest, builder: (column) => ColumnFilters(column));
+
+  $$ManualCashHoldingsTableFilterComposer get holdingId {
+    final $$ManualCashHoldingsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.holdingId,
+        referencedTable: $db.manualCashHoldings,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ManualCashHoldingsTableFilterComposer(
+              $db: $db,
+              $table: $db.manualCashHoldings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ManualCashAdjustmentsTableOrderingComposer
+    extends Composer<_$Database, $ManualCashAdjustmentsTable> {
+  $$ManualCashAdjustmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isInterest => $composableBuilder(
+      column: $table.isInterest, builder: (column) => ColumnOrderings(column));
+
+  $$ManualCashHoldingsTableOrderingComposer get holdingId {
+    final $$ManualCashHoldingsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.holdingId,
+        referencedTable: $db.manualCashHoldings,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ManualCashHoldingsTableOrderingComposer(
+              $db: $db,
+              $table: $db.manualCashHoldings,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ManualCashAdjustmentsTableAnnotationComposer
+    extends Composer<_$Database, $ManualCashAdjustmentsTable> {
+  $$ManualCashAdjustmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<bool> get isInterest => $composableBuilder(
+      column: $table.isInterest, builder: (column) => column);
+
+  $$ManualCashHoldingsTableAnnotationComposer get holdingId {
+    final $$ManualCashHoldingsTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.holdingId,
+            referencedTable: $db.manualCashHoldings,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$ManualCashHoldingsTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.manualCashHoldings,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return composer;
+  }
+}
+
+class $$ManualCashAdjustmentsTableTableManager extends RootTableManager<
+    _$Database,
+    $ManualCashAdjustmentsTable,
+    ManualCashAdjustment,
+    $$ManualCashAdjustmentsTableFilterComposer,
+    $$ManualCashAdjustmentsTableOrderingComposer,
+    $$ManualCashAdjustmentsTableAnnotationComposer,
+    $$ManualCashAdjustmentsTableCreateCompanionBuilder,
+    $$ManualCashAdjustmentsTableUpdateCompanionBuilder,
+    (ManualCashAdjustment, $$ManualCashAdjustmentsTableReferences),
+    ManualCashAdjustment,
+    PrefetchHooks Function({bool holdingId})> {
+  $$ManualCashAdjustmentsTableTableManager(
+      _$Database db, $ManualCashAdjustmentsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ManualCashAdjustmentsTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ManualCashAdjustmentsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ManualCashAdjustmentsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> holdingId = const Value.absent(),
+            Value<int> day = const Value.absent(),
+            Value<double> amount = const Value.absent(),
+            Value<bool> isInterest = const Value.absent(),
+          }) =>
+              ManualCashAdjustmentsCompanion(
+            id: id,
+            holdingId: holdingId,
+            day: day,
+            amount: amount,
+            isInterest: isInterest,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int holdingId,
+            required int day,
+            required double amount,
+            required bool isInterest,
+          }) =>
+              ManualCashAdjustmentsCompanion.insert(
+            id: id,
+            holdingId: holdingId,
+            day: day,
+            amount: amount,
+            isInterest: isInterest,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable<$ManualCashAdjustmentsTable,
+                        ManualCashAdjustment>(table),
+                    $$ManualCashAdjustmentsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({holdingId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (holdingId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.holdingId,
+                    referencedTable: $$ManualCashAdjustmentsTableReferences
+                        ._holdingIdTable(db),
+                    referencedColumn: $$ManualCashAdjustmentsTableReferences
+                        ._holdingIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$ManualCashAdjustmentsTableProcessedTableManager
+    = ProcessedTableManager<
+        _$Database,
+        $ManualCashAdjustmentsTable,
+        ManualCashAdjustment,
+        $$ManualCashAdjustmentsTableFilterComposer,
+        $$ManualCashAdjustmentsTableOrderingComposer,
+        $$ManualCashAdjustmentsTableAnnotationComposer,
+        $$ManualCashAdjustmentsTableCreateCompanionBuilder,
+        $$ManualCashAdjustmentsTableUpdateCompanionBuilder,
+        (ManualCashAdjustment, $$ManualCashAdjustmentsTableReferences),
+        ManualCashAdjustment,
+        PrefetchHooks Function({bool holdingId})>;
 
 class $DatabaseManager {
   final _$Database _db;
@@ -5690,4 +7051,8 @@ class $DatabaseManager {
       $$SymbolMetadataTableTableManager(_db, _db.symbolMetadata);
   $$QuoteCurrencyChangesTableTableManager get quoteCurrencyChanges =>
       $$QuoteCurrencyChangesTableTableManager(_db, _db.quoteCurrencyChanges);
+  $$ManualCashHoldingsTableTableManager get manualCashHoldings =>
+      $$ManualCashHoldingsTableTableManager(_db, _db.manualCashHoldings);
+  $$ManualCashAdjustmentsTableTableManager get manualCashAdjustments =>
+      $$ManualCashAdjustmentsTableTableManager(_db, _db.manualCashAdjustments);
 }

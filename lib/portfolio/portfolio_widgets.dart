@@ -6,6 +6,8 @@ class _DesktopPortfolioMetric extends StatelessWidget {
   final String? detail;
   final IconData icon;
   final Color? valueColor;
+  final Key? valueKey;
+  final Key? detailKey;
 
   const _DesktopPortfolioMetric({
     required this.label,
@@ -13,6 +15,8 @@ class _DesktopPortfolioMetric extends StatelessWidget {
     required this.icon,
     this.detail,
     this.valueColor,
+    this.valueKey,
+    this.detailKey,
   });
 
   @override
@@ -59,6 +63,7 @@ class _DesktopPortfolioMetric extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     value,
+                    key: valueKey,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -70,6 +75,7 @@ class _DesktopPortfolioMetric extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       detail!,
+                      key: detailKey,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -109,12 +115,14 @@ class _DesktopAllocationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final manualCash = symbol.startsWith('cash:');
+    final ticker = cashAllocationSymbol(symbol);
     return DesktopContextMenu(
-      actionsBuilder: () => symbol == 'CASH'
+      actionsBuilder: () => manualCash || symbol == 'CASH'
           ? Future.value(<DesktopMenuAction>[])
           : tickerContextActions(context, symbol),
       copyText:
-          '$symbol $name ${fmtCurrency(value)} (${allocationPct.toStringAsFixed(2)}%)',
+          '$ticker $name ${fmtCurrency(value)} (${allocationPct.toStringAsFixed(2)}%)',
       copyLabel: context.l10n.text('Copy allocation'),
       child: Material(
         color: selected
@@ -142,7 +150,11 @@ class _DesktopAllocationRow extends StatelessWidget {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Text(symbol)],
+                        children: [
+                          Text(manualCash ? name : ticker),
+                          if (manualCash)
+                            Text(ticker, style: theme.textTheme.bodySmall),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -283,14 +295,77 @@ class _PieHeaderDelegate extends SliverPersistentHeaderDelegate {
       backgroundColor != oldDelegate.backgroundColor;
 }
 
+// Use the same header geometry as the populated portfolio, even while
+// loading or when a profile has no open positions.
+class _UnavailablePortfolio extends StatelessWidget {
+  const _UnavailablePortfolio({
+    required this.profile,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final String profile;
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = isDesktopLayout(context);
+    return RefreshIndicator(
+      triggerMode: RefreshIndicatorTriggerMode.anywhere,
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: desktop
+                  ? const EdgeInsets.fromLTRB(32, 28, 32, 0)
+                  : const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: desktop
+                  ? DesktopPageHeader(
+                      title: '$profile · ${context.l10n.text('Portfolio')}',
+                      subtitle: ' ',
+                      leading: const ProfilePicker(
+                        key: Key('portfolio-profile-picker'),
+                        allowCombined: true,
+                      ),
+                      actions: [
+                        IconButton(
+                          tooltip: context.l10n.text('Refresh'),
+                          onPressed: () => runDetachedTask(
+                            onRefresh(),
+                            'Failed to refresh portfolio',
+                          ),
+                          icon: const Icon(Icons.refresh_rounded),
+                        ),
+                      ],
+                    )
+                  : _SummaryCard(
+                      displayTotal: '—',
+                      totalLabel: profile,
+                      totalGain: double.nan,
+                      totalGainPct: double.nan,
+                      historyPending: true,
+                    ),
+            ),
+          ),
+          SliverFillRemaining(child: child),
+        ],
+      ),
+    );
+  }
+}
+
 class _SummaryCard extends StatelessWidget {
   final String displayTotal;
   final String totalLabel;
   final double totalGain;
   final double totalGainPct;
   final bool historyPending;
-  final VoidCallback onExport;
-  final VoidCallback onShare;
+  final Key valueKey;
+  final VoidCallback? onExport;
+  final VoidCallback? onShare;
 
   const _SummaryCard({
     required this.displayTotal,
@@ -298,8 +373,9 @@ class _SummaryCard extends StatelessWidget {
     required this.totalGain,
     required this.totalGainPct,
     required this.historyPending,
-    required this.onExport,
-    required this.onShare,
+    this.onExport,
+    this.onShare,
+    this.valueKey = const Key('portfolio-total-value'),
   });
 
   @override
@@ -312,35 +388,46 @@ class _SummaryCard extends StatelessWidget {
         child: Row(
           children: [
             ProfilePicker(
+              allowCombined: true,
               key: const Key('portfolio-profile-picker'),
               onExport: onExport,
               onShare: _supportsFileSharing ? onShare : null,
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(totalLabel, style: Theme.of(context).textTheme.labelSmall),
-                Text(
-                  displayTotal,
-                  key: const Key('portfolio-total-value'),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                Text(
-                  historyPending
-                      ? ' '
-                      : totalGain.isFinite
-                          ? '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
-                              '  (${totalGainPct.toStringAsFixed(2)}%)'
-                          : 'Return history unavailable',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: gainColor),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    totalLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  Text(
+                    displayTotal,
+                    key: valueKey,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(
+                    historyPending
+                        ? ' '
+                        : totalGain.isFinite
+                            ? '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
+                                '${totalGainPct.isFinite ? '  (${totalGainPct.toStringAsFixed(2)}%)' : ''}'
+                            : '—',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: gainColor),
+                  ),
+                ],
+              ),
             ),
-            const Spacer(),
             if (settings.visibleCurrencies.length > 1)
               PopupMenuButton<String>(
                 key: const Key('portfolio-currency-menu'),
@@ -396,12 +483,14 @@ class _LegendTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final manualCash = symbol.startsWith('cash:');
+    final ticker = cashAllocationSymbol(symbol);
     return DesktopContextMenu(
-      actionsBuilder: () => symbol == 'CASH'
+      actionsBuilder: () => manualCash || symbol == 'CASH'
           ? Future.value(<DesktopMenuAction>[])
           : tickerContextActions(context, symbol),
       copyText:
-          '$symbol $name ${fmtCurrency(value)} (${allocationPct.toStringAsFixed(2)}%)',
+          '$ticker $name ${fmtCurrency(value)} (${allocationPct.toStringAsFixed(2)}%)',
       copyLabel: context.l10n.text('Copy allocation'),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 0),
@@ -413,11 +502,13 @@ class _LegendTile extends StatelessWidget {
           height: 14,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        title: Text(symbol),
+        title: Text(manualCash ? name : ticker),
         subtitle: Text(
-          changePct.isFinite
-              ? '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%'
-              : '—',
+          manualCash
+              ? ticker
+              : changePct.isFinite
+                  ? '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%'
+                  : '—',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: !changePct.isFinite
                     ? Theme.of(context).colorScheme.onSurfaceVariant

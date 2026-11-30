@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:market_monk/historical_valuations.dart';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +20,103 @@ void main() {
 
   tearDown(() async {});
 
+  test('Combined preserves the real account and excludes hidden accounts',
+      () async {
+    await seedTestSqlite({
+      'accounts': ['Default', 'Brokerage', 'Hidden'],
+      'activeAccount': 'Brokerage',
+    });
+    final manager = testAccountManager();
+    await manager.init();
+    await manager.setAccountHidden('Hidden', true);
+    manager.selectCombinedPortfolio();
+    expect(manager.combinedPortfolioSelected, isTrue);
+    expect(manager.activeAccount, 'Brokerage');
+    expect(manager.visibleAccounts, ['Default', 'Brokerage']);
+    expect(
+      (await SqliteSettings.getInstance()).getString('activeAccount'),
+      'Brokerage',
+    );
+    await manager.switchAccount('Brokerage');
+    expect(manager.combinedPortfolioSelected, isFalse);
+    manager.selectCombinedPortfolio();
+    await manager.switchAccount('Default');
+    expect(manager.combinedPortfolioSelected, isFalse);
+    expect(manager.activeAccount, 'Default');
+  });
+
+  test('historical chart remains bound through rename, restart and name reuse',
+      () async {
+    final raw = jsonEncode({
+      'version': 1,
+      'asOf': '2024-01-02',
+      'accounts': {
+        'Brokerage': {
+          'closed': true,
+          'points': [
+            ['2024-01-01', 100, 150, 100, 150],
+            ['2024-01-02', 0, 0, -120, -180],
+          ],
+        },
+      },
+      'combined': [
+        ['2024-01-02', 0, 0, 0, 0],
+      ],
+    });
+    await seedTestSqlite({
+      'accounts': ['Default', 'Brokerage'],
+      'activeAccount': 'Default',
+      HistoricalValuationBook.storageKey: raw,
+    });
+    final manager = testAccountManager();
+    await manager.init();
+    final id = manager.profileIdForAccount('Brokerage')!;
+    await manager.renameAccount('Brokerage', 'Investments');
+    await manager.init();
+    final book = HistoricalValuationBook.loaded!;
+    final history = book.accountFor(id)!;
+    expect(history.closed, isTrue);
+    expect(historicalCashOut(history.points, 'NZD'), 180);
+    expect(historicalPerformance(history.points, 'NZD', 1)!.percent, 20);
+    await manager.addAccount('Brokerage');
+    expect(
+      book.accountFor(manager.profileIdForAccount('Brokerage')),
+      equals(null),
+    );
+    expect(
+      book.accountFor(manager.profileIdForAccount('Investments')),
+      same(history),
+    );
+    final persisted = (await SqliteSettings.getInstance())
+        .getString(HistoricalValuationBook.storageKey)!;
+    expect(jsonDecode(persisted)['version'], 2);
+    expect(jsonDecode(persisted)['accounts'].keys, [id]);
+    await manager.renameAccount('Investments', 'Long-term');
+    await manager.init();
+    expect(manager.profileIdForAccount('Long-term'), id);
+    expect(
+      (await SqliteSettings.getInstance())
+          .getString(HistoricalValuationBook.storageKey),
+      persisted,
+    );
+    // Re-importing the original source after a rename must not attach it
+    // to a newly-created profile that happens to have its old name.
+    final reimported = await HistoricalValuationBook.import(raw);
+    expect(reimported.accountFor(id), isA<HistoricalAccountValuations>());
+    expect(
+      reimported.accountFor(manager.profileIdForAccount('Brokerage')),
+      equals(null),
+    );
+    await manager.deleteAccount('Long-term');
+    await manager.addAccount('Long-term');
+    await manager.init();
+    expect(
+      HistoricalValuationBook.loaded!
+          .accountFor(manager.profileIdForAccount('Long-term')),
+      equals(null),
+    );
+  });
+
   test('chart visibility persists through reload and account rename', () async {
     await seedTestSqlite({
       'accounts': ['Default', 'Brokerage'],
@@ -33,6 +132,33 @@ void main() {
     await manager.setAccountHidden('Investments', false);
     await manager.init();
     expect(manager.isAccountHidden('Investments'), isFalse);
+  });
+
+  test('Combined preserves the active profile and excludes hidden accounts',
+      () async {
+    await seedTestSqlite({
+      'accounts': ['Default', 'Brokerage'],
+      'activeAccount': 'Brokerage',
+    });
+    final manager = testAccountManager();
+    await manager.init();
+    final profileId = manager.activeProfileId;
+    await manager.setAccountHidden('Default', true);
+    manager.selectCombinedPortfolio();
+    expect(manager.combinedPortfolioSelected, isTrue);
+    expect(manager.visibleAccounts, ['Brokerage']);
+    expect(manager.activeAccount, 'Brokerage');
+    expect(manager.activeProfileId, profileId);
+    expect(
+      (await SqliteSettings.getInstance()).getString('activeAccount'),
+      'Brokerage',
+    );
+    await manager.switchAccount('Brokerage');
+    expect(manager.combinedPortfolioSelected, isFalse);
+    manager.selectCombinedPortfolio();
+    await manager.switchAccount('Default');
+    expect(manager.combinedPortfolioSelected, isFalse);
+    expect(manager.activeAccount, 'Default');
   });
 
   test('repairs a persisted active account that no longer exists', () async {

@@ -7,6 +7,31 @@ import 'package:market_monk/sqlite_settings.dart';
 DateTime temporalFxDay(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day);
 
+double? _cachedTemporalRate(
+  SqliteSettings? settings,
+  String code,
+  DateTime day,
+) {
+  final key =
+      'historicalUsdRate_${code}_${day.toIso8601String().substring(0, 10)}';
+  final rate = settings?.getDouble(key);
+  return rate != null && rate.isFinite && rate > 0 ? rate : null;
+}
+
+Map<DateTime, double> readCachedTemporalRates(
+  Iterable<DateTime> dates,
+  String currency,
+) {
+  final code = currency.toUpperCase();
+  final settings = SqliteSettings.loaded;
+  return {
+    for (final day in dates.map(temporalFxDay).toSet())
+      if ((code == 'USD' ? 1.0 : _cachedTemporalRate(settings, code, day))
+          case final rate?)
+        day: rate,
+  };
+}
+
 /// Fetch only the trade dates required by the selected display currency.
 /// Missing rates are not silently replaced with today's spot rate.
 Future<Map<DateTime, double>> loadTemporalRatesForDates(
@@ -29,10 +54,8 @@ Future<Map<DateTime, double>> loadTemporalRatesForDates(
   final rates = <DateTime, double>{};
   final missing = <MapEntry<DateTime, DateTime>>[];
   for (final entry in ordered) {
-    final key =
-        'historicalUsdRate_${code}_${entry.key.toIso8601String().substring(0, 10)}';
-    final cached = settings.getDouble(key);
-    if (cached != null && cached.isFinite && cached > 0) {
+    final cached = _cachedTemporalRate(settings, code, entry.key);
+    if (cached != null) {
       rates[entry.key] = cached;
     } else if (!cacheOnly) {
       missing.add(entry);

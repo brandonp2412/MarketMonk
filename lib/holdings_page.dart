@@ -1,3 +1,5 @@
+import 'package:market_monk/manual_cash.dart';
+import 'package:market_monk/holdings/manual_cash_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -47,6 +49,7 @@ enum _HoldingsSort {
 
 class HoldingsPage extends StatefulWidget {
   final bool isActive;
+  final bool hasBottomDock;
   final Future<List<Position>> Function(List<Trade>)? _positionsLoader;
   final Future<IbkrPortfolioSnapshot> Function(IbkrAccountConfig)? _ibkrLoader;
   final Future<IbkrTradeHistory> Function(IbkrAccountConfig)?
@@ -54,6 +57,7 @@ class HoldingsPage extends StatefulWidget {
   const HoldingsPage({
     super.key,
     this.isActive = true,
+    this.hasBottomDock = false,
     Future<List<Position>> Function(List<Trade>)? positionsLoader,
     Future<IbkrPortfolioSnapshot> Function(IbkrAccountConfig)? ibkrLoader,
     Future<IbkrTradeHistory> Function(IbkrAccountConfig)?
@@ -516,6 +520,56 @@ class HoldingsPageState extends State<HoldingsPage>
     }
   }
 
+  Future<void> _showAdd(BuildContext context) async {
+    final accounts = context.read<AccountManager>();
+    final profileId = accounts.activeProfileId;
+    if (accounts.ibkrConfigFor().enabled) {
+      await showManualCashDialog(context, profileId);
+      return;
+    }
+
+    final l10n = context.l10n;
+    Widget options(BuildContext sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.show_chart),
+              title: Text(l10n.text('Trade')),
+              onTap: () => Navigator.pop(sheetContext, false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined),
+              title: Text(l10n.text('Cash')),
+              onTap: () => Navigator.pop(sheetContext, true),
+            ),
+          ],
+        );
+    final cash = isDesktopLayout(context)
+        ? await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(l10n.text('Add')),
+              content: SizedBox(width: 280, child: options(dialogContext)),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            useSafeArea: true,
+            builder: (sheetContext) => SafeArea(
+              child: options(sheetContext),
+            ),
+          );
+    if (!context.mounted || cash == null) return;
+    if (cash) {
+      await showManualCashDialog(context, profileId);
+    } else {
+      await Navigator.push(
+        context,
+        adaptivePageRoute(context, builder: (_) => const EditTickerPage()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -708,19 +762,17 @@ class HoldingsPageState extends State<HoldingsPage>
                           tooltip: context.l10n.text('Cancel selection'),
                           icon: const Icon(Icons.close),
                         ),
-                      ] else if (!ibkrManaged) ...[
+                      ] else
                         FilledButton.icon(
-                          onPressed: () => Navigator.push(
-                            context,
-                            adaptivePageRoute(
-                              context,
-                              builder: (_) => const EditTickerPage(),
+                          key: const Key('holdings-add'),
+                          onPressed: () => _showAdd(context),
+                          icon: const Icon(Icons.add),
+                          label: Text(
+                            context.l10n.text(
+                              ibkrManaged ? 'Add cash' : 'Add',
                             ),
                           ),
-                          icon: const Icon(Icons.add),
-                          label: Text(context.l10n.text('Add trade')),
                         ),
-                      ],
                     ],
                   ),
                 ),
@@ -866,9 +918,11 @@ class HoldingsPageState extends State<HoldingsPage>
           ),
         ),
         floatingActionButton: switch (true) {
-          _ when ibkrManaged => null,
+          _ when ibkrManaged && _selecting => null,
           _ when _selecting => Padding(
-              padding: const EdgeInsets.only(bottom: bottomNavHeight),
+              padding: EdgeInsets.only(
+                bottom: widget.hasBottomDock ? bottomNavHeight - 16 : 0,
+              ),
               child: FloatingActionButton.extended(
                 onPressed: () => _deleteSelected(context),
                 label: Text(
@@ -880,18 +934,16 @@ class HoldingsPageState extends State<HoldingsPage>
               ),
             ),
           _ => Padding(
-              padding: const EdgeInsets.only(bottom: bottomNavHeight),
+              padding: EdgeInsets.only(
+                bottom: widget.hasBottomDock ? bottomNavHeight - 16 : 0,
+              ),
               child: FloatingActionButton.extended(
-                onPressed: () => Navigator.push(
-                  context,
-                  adaptivePageRoute(
-                    context,
-                    builder: (_) => const EditTickerPage(),
-                  ),
-                ),
-                label: Text(context.l10n.text('Add')),
+                key: const Key('holdings-add'),
+                onPressed: () => _showAdd(context),
+                label:
+                    Text(context.l10n.text(ibkrManaged ? 'Add cash' : 'Add')),
                 icon: const Icon(Icons.add),
-                tooltip: context.l10n.text('Add trade'),
+                tooltip: context.l10n.text(ibkrManaged ? 'Add cash' : 'Add'),
               ),
             ),
         },
@@ -952,11 +1004,47 @@ class HoldingsPageState extends State<HoldingsPage>
     );
   }
 
+  (String, int)? _cashHoldingsKey;
+  Future<List<CashHolding>>? _cashHoldings;
+
   Widget _buildList(
     BuildContext context,
     AsyncSnapshot<List<SymbolSummary>> snap,
   ) {
-    if (snap.hasError || _preloadError != null) {
+    final id = context.watch<AccountManager>().activeProfileId;
+    final key = (id, context.watch<SettingsState>().tradesVersion);
+    if (_cashHoldingsKey != key) {
+      _cashHoldingsKey = key;
+      _cashHoldings = cashRepository.read(id).then((holdings) async {
+        await Future.wait(
+          holdings.map((holding) => ensureCashSpotRate(holding.currency)),
+        );
+        return holdings;
+      });
+    }
+    return FutureBuilder<List<CashHolding>>(
+      key: ValueKey(id),
+      future: _cashHoldings,
+      builder: (context, cash) =>
+          _buildListWithCash(context, snap, cash.data ?? const [], id),
+    );
+  }
+
+  Widget _buildListWithCash(
+    BuildContext context,
+    AsyncSnapshot<List<SymbolSummary>> snap,
+    List<CashHolding> holdings,
+    String profileId,
+  ) {
+    final queryText = _search.text.trim().toLowerCase();
+    final manualCash = holdings
+        .where(
+          (holding) => '${holding.name} ${holding.currency} cash'
+              .toLowerCase()
+              .contains(queryText),
+        )
+        .toList();
+    if ((snap.hasError || _preloadError != null) && manualCash.isEmpty) {
       return _refreshableState(
         Center(
           child: Column(
@@ -997,6 +1085,7 @@ class HoldingsPageState extends State<HoldingsPage>
     if (ibkrManaged &&
         summaries.isEmpty &&
         cashBalance == null &&
+        manualCash.isEmpty &&
         _ibkrTrades.isEmpty &&
         !_ibkrPreloadCompleted &&
         !snap.hasData) {
@@ -1015,7 +1104,7 @@ class HoldingsPageState extends State<HoldingsPage>
       });
     }
 
-    if (summaries.isEmpty && !showCash) {
+    if (summaries.isEmpty && !showCash && manualCash.isEmpty) {
       final query = _search.text.trim();
       return _refreshableState(
         AppEmptyState(
@@ -1071,7 +1160,13 @@ class HoldingsPageState extends State<HoldingsPage>
     }
 
     if (isDesktopLayout(context)) {
-      return _buildDesktopHoldings(context, summaries, ibkrManaged);
+      return _buildDesktopHoldings(
+        context,
+        summaries,
+        ibkrManaged,
+        manualCash,
+        profileId,
+      );
     }
 
     return RefreshIndicator(
@@ -1080,7 +1175,8 @@ class HoldingsPageState extends State<HoldingsPage>
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: bottomNavScrollClearance),
-        itemCount: summaries.length + 1 + (showCash ? 1 : 0),
+        itemCount:
+            summaries.length + manualCash.length + 1 + (showCash ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == 0) return const SizedBox(height: 8);
           if (showCash && index == 1) {
@@ -1099,7 +1195,23 @@ class HoldingsPageState extends State<HoldingsPage>
               ),
             );
           }
-          final summary = summaries[index - (showCash ? 2 : 1)];
+          final row = index - (showCash ? 2 : 1);
+          if (row < manualCash.length) {
+            final holding = manualCash[row];
+            final rate = holding.details.interestRate;
+            return ListTile(
+              leading: const Icon(Icons.savings_outlined),
+              title: Text(context.l10n.text(holding.name)),
+              subtitle: rate == null
+                  ? null
+                  : Text(
+                      '$rate% · ${context.l10n.text('Annual interest rate')}',
+                    ),
+              trailing: Text(formatManualCash(holding, DateTime.now())),
+              onTap: () => showManualCashDialog(context, profileId, holding),
+            );
+          }
+          final summary = summaries[row - manualCash.length];
           return DesktopContextMenu(
             actionsBuilder: () => _holdingActions(summary, ibkrManaged),
             child: _SymbolTile(

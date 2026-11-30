@@ -454,7 +454,6 @@ class _EditTickerPageState extends State<EditTickerPage> {
                     controller: price,
                     decoration: InputDecoration(
                       labelText: 'Price',
-                      helperText: 'Enter the price in the original quote unit',
                     ),
                     onTap: () => selectAll(price),
                     keyboardType: TextInputType.number,
@@ -493,8 +492,7 @@ class _EditTickerPageState extends State<EditTickerPage> {
                   TextField(
                     controller: quoteUnit,
                     decoration: const InputDecoration(
-                      labelText: 'Original quote unit (USD, GBP, GBp, etc.)',
-                      helperText: 'Check the unit used on the trade date',
+                      labelText: 'Quote currency',
                     ),
                     textCapitalization: TextCapitalization.characters,
                   ),
@@ -614,8 +612,7 @@ class _EditTickerPageState extends State<EditTickerPage> {
 
           final rawCurrency = quoteUnit.text.trim();
           if (!RegExp(r'^[A-Za-z]{3}$').hasMatch(rawCurrency)) {
-            if (context.mounted)
-              toast(context, 'Enter the original 3-letter quote unit');
+            if (context.mounted) toast(context, 'Enter quote currency');
             return;
           }
           late final double historicalRate;
@@ -626,7 +623,7 @@ class _EditTickerPageState extends State<EditTickerPage> {
             );
           } catch (error) {
             if (context.mounted) {
-              toast(context, 'Cannot verify historical FX rate: $error');
+              toast(context, 'FX rate unavailable');
             }
             return;
           }

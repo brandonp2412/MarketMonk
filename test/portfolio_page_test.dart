@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:csv/csv.dart';
-import 'package:drift/drift.dart' hide Column;
+import 'package:drift/drift.dart' hide Column, isNull;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -23,6 +23,7 @@ import 'package:market_monk/portfolio_history.dart';
 import 'package:market_monk/portfolio_intraday_cache.dart';
 import 'package:market_monk/portfolio_period_picker.dart';
 import 'package:market_monk/profile_data_repository.dart';
+import 'package:market_monk/profile_picker.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/utils.dart';
 import 'package:provider/provider.dart';
@@ -247,6 +248,226 @@ void main() {
         ],
         child: MaterialApp(home: page),
       );
+
+  testWidgets('crypto ruler shows recorded historical P/L and value on mobile',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 780);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await seedTestSqlite({'displayCurrency': 'USD'});
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('Crypto');
+    await accounts.switchAccount('Crypto');
+    final id = accounts.activeProfileId;
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day - 56);
+    final dates = [
+      start,
+      for (var i = 3; i >= 0; i--)
+        DateTime(now.year, now.month, now.day - i * 14),
+    ];
+    String day(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
+    final points = [
+      for (var i = 0; i < dates.length; i++)
+        [
+          day(dates[i]),
+          100 + i * 50,
+          180 + i * 90,
+          if (i == 0) 100 else 0,
+          if (i == 0) 180 else 0,
+        ],
+    ];
+    await (await SqliteSettings.getInstance()).setString(
+      'historicalValuationBookV1',
+      jsonEncode({
+        'version': 2,
+        'asOf': day(dates.last),
+        'accounts': {
+          id: {'closed': false, 'points': points},
+        },
+        'combined': points,
+      }),
+    );
+    cacheSymbolMeta('XMR-USD', 'USD');
+    await testDatabase.addTrade(
+      profileId: id,
+      symbol: 'XMR-USD',
+      name: 'Monero',
+      quantity: 10,
+      price: 10,
+      tradeType: 'buy',
+      tradeDate: start,
+      rawCurrency: 'USD',
+      usdRateAtTrade: 1,
+    );
+    for (var i = 0; i < dates.length; i++) {
+      await testDatabase.into(testDatabase.candles).insertOnConflictUpdate(
+            CandlesCompanion.insert(
+              symbol: 'XMR-USD',
+              date: dates[i],
+              close: Value(10.0 + i * 5),
+              rawCurrency: const Value('USD'),
+            ),
+          );
+    }
+    await accounts.cachePortfolio(
+      'Crypto',
+      [
+        Position(
+          symbol: 'XMR-USD',
+          name: 'Monero',
+          nativeCurrency: 'USD',
+          netShares: 10,
+          avgCost: 10,
+          currentPrice: 30,
+          firstBuyDate: start,
+          lastBuyDate: start,
+        ),
+      ],
+      null,
+    );
+    await tester.pumpWidget(app(accounts, _portfolioPage()));
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const Key('portfolio-return-period'));
+    expect(tester.widget<Slider>(slider).divisions, 4);
+    tester.widget<Slider>(slider).onChanged!(1);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('portfolio-total-value'))).data,
+      fmtCurrency(250),
+    );
+    expect(find.textContaining('150.00%'), findsWidgets);
+    expect(find.text('Accounting'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Combined sums holdings and cash and stays read only',
+      (tester) async {
+    await seedTestSqlite({});
+    final accounts = await configuredTwoAccounts();
+    for (final name in accounts.accounts) {
+      await accounts.cachePortfolio(
+        name,
+        [cachedPosition()],
+        const IbkrAccountValue(value: 6000, currency: 'USD'),
+        netLiquidationUsd: 6000,
+        cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
+        cashUsd: 500,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        await _performanceLoader(accounts.ibkrConfigFor(name), '1Y'),
+      );
+      await accounts.cacheIbkrTradeHistory(
+        name,
+        const IbkrTradeHistory(available: true, trades: []),
+      );
+    }
+    accounts.selectCombinedPortfolio();
+    await tester.pumpWidget(app(accounts, _portfolioPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('2 accounts · Read only'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(12000),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-cash-value'))).data,
+      'Cash: ${fmtCurrency(1000)}',
+    );
+    expect(find.byKey(const ValueKey('combined-holding-VOO')), findsOneWidget);
+    expect(find.text(fmtCurrency(11000)), findsOneWidget);
+    expect(accounts.activeAccount, 'Default');
+    await accounts.setAccountHidden('IBKR Bot', true);
+    await tester.pumpAndSettle();
+    expect(find.text('1 accounts · Read only'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(6000),
+    );
+    await tester.tap(find.byType(ProfilePicker));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Default'));
+    await tester.pumpAndSettle();
+    expect(accounts.combinedPortfolioSelected, isFalse);
+    expect(find.byKey(const Key('combined-total-value')), findsNothing);
+    expect(tester.takeException(), null);
+  });
+
+  testWidgets(
+      'Combined sums visible holdings and cash without changing account',
+      (tester) async {
+    await seedTestSqlite({'displayCurrency': 'USD'});
+    final accounts = await configuredTwoAccounts();
+    await accounts.addAccount('Hidden');
+    await accounts.setAccountHidden('Hidden', true);
+    for (final name in ['Default', 'IBKR Bot']) {
+      await accounts.cachePortfolio(
+        name,
+        [cachedPosition()],
+        const IbkrAccountValue(value: 5510, currency: 'USD'),
+        netLiquidationUsd: 5510,
+        cashBalance: const IbkrAccountValue(value: 10, currency: 'USD'),
+        cashUsd: 10,
+      );
+      await accounts.cacheIbkrTradeHistory(
+        name,
+        const IbkrTradeHistory(available: true, trades: []),
+      );
+    }
+    accounts.selectCombinedPortfolio();
+    final pendingPerformance = Completer<IbkrPerformanceSeries>();
+    final requested = <IbkrAccountConfig>{};
+    await tester.pumpWidget(
+      app(
+        accounts,
+        _portfolioPage(
+          ibkrPerformanceLoader: (config, _) {
+            requested.add(config);
+            return pendingPerformance.future;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('2 accounts · Read only'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(11020),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-cash-value'))).data,
+      'Cash: ${fmtCurrency(20)}',
+    );
+    expect(find.byKey(const Key('combined-holding-VOO')), findsOneWidget);
+    expect(find.text(fmtCurrency(11000)), findsOneWidget);
+    expect(accounts.activeAccount, 'Default');
+    expect(find.byTooltip('Add trade'), findsNothing);
+    expect(requested, hasLength(2));
+    expect(find.byType(MarketDonutChart), findsOneWidget);
+    expect(find.byKey(const Key('portfolio-return-period')), findsOneWidget);
+    pendingPerformance.complete(
+      await _performanceLoader(const IbkrAccountConfig(), '1Y'),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 920);
+    await tester.pumpAndSettle();
+    expect(find.text('Combined · Portfolio'), findsOneWidget);
+    expect(find.text('Allocation'), findsOneWidget);
+    expect(find.byType(MarketDonutChart), findsOneWidget);
+    expect(find.byKey(const ValueKey('combined-holding-VOO')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('IBKR cash stays in the mobile legend and donut', (tester) async {
     await seedTestSqlite({});
@@ -614,6 +835,67 @@ void main() {
         find.descendant(of: picker, matching: find.text('I')),
         findsOneWidget,
       );
+      expect(tester.takeException(), null);
+    });
+  }
+
+  for (final width in [360.0, 1400.0]) {
+    testWidgets('empty profile can switch to populated profile at width $width',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      await seedTestSqlite({});
+      final accounts = await configuredTwoAccounts();
+      await accounts.addAccount('Historical');
+      await accounts.switchAccount('Historical');
+      await accounts.cachePortfolio(
+        'Default',
+        [cachedPosition()],
+        const IbkrAccountValue(value: 5500, currency: 'USD'),
+      );
+      final pending = Completer<IbkrPortfolioSnapshot>();
+      await tester.pumpWidget(
+        app(accounts, _portfolioPage(ibkrLoader: (_) => pending.future)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No holdings yet'), findsOneWidget);
+      expect(
+        find.text(width == 1400 ? 'Historical · Portfolio' : 'Historical'),
+        findsOneWidget,
+      );
+      final picker = find.byKey(const Key('portfolio-profile-picker'));
+      final emptyPickerRect = tester.getRect(picker);
+      final emptyTitlePosition = width == 1400
+          ? tester.getTopLeft(find.text('Historical · Portfolio'))
+          : null;
+      final value = find.byKey(const Key('portfolio-total-value'));
+      final emptyValueRect = width == 360 ? tester.getRect(value) : null;
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(find.text('Combined'), findsOneWidget);
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Default'),
+          matching: find.byType(CheckedPopupMenuItem<String>),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(accounts.activeAccount, 'Default');
+      expect(find.text('VOO'), findsWidgets);
+      expect(tester.getRect(picker), emptyPickerRect);
+      if (emptyTitlePosition != null) {
+        expect(
+          tester.getTopLeft(find.text('Default · Portfolio')),
+          emptyTitlePosition,
+        );
+      }
+      if (emptyValueRect != null) {
+        expect(tester.getTopLeft(value), emptyValueRect.topLeft);
+      }
       expect(tester.takeException(), null);
     });
   }

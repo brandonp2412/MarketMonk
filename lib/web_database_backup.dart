@@ -47,7 +47,8 @@ Future<void> importWebDatabaseBackup(
   if (decoded is! Map ||
       decoded['format'] != _webBackupFormat ||
       decoded['version'] != _webBackupVersion ||
-      decoded['schemaVersion'] != database.schemaVersion ||
+      (decoded['schemaVersion'] != database.schemaVersion &&
+          decoded['schemaVersion'] != 2) ||
       decoded['tables'] is! Map) {
     throw const FormatException('Unsupported MarketMonk web backup format');
   }
@@ -55,14 +56,22 @@ Future<void> importWebDatabaseBackup(
   final rawTables = decoded['tables'] as Map;
   final expectedTables =
       database.allTables.map((table) => table.actualTableName).toList();
-  if (rawTables.length != expectedTables.length ||
-      !rawTables.keys.toSet().containsAll(expectedTables)) {
+  final oldSchema = decoded['schemaVersion'] == 2;
+  final newTables = {
+    database.manualCashHoldings.actualTableName,
+    database.manualCashAdjustments.actualTableName,
+  };
+  final sourceTables = expectedTables
+      .where((name) => !oldSchema || !newTables.contains(name))
+      .toSet();
+  if (rawTables.length != sourceTables.length ||
+      !rawTables.keys.toSet().containsAll(sourceTables)) {
     throw const FormatException('Backup is missing database tables');
   }
 
   final tables = <String, List<Map<String, Object?>>>{};
   for (final name in expectedTables) {
-    final rawRows = rawTables[name];
+    final rawRows = sourceTables.contains(name) ? rawTables[name] : const [];
     if (rawRows is! List) {
       throw FormatException('Invalid rows for $name');
     }

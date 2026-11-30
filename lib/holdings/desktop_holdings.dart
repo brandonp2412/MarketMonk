@@ -106,12 +106,16 @@ extension _HoldingsDesktopView on HoldingsPageState {
     BuildContext context,
     List<SymbolSummary> summaries,
     bool ibkrManaged,
+    List<CashHolding> manualCash,
+    String profileId,
   ) {
     final theme = Theme.of(context);
     final open = summaries
         .where((summary) => summary.position != null)
         .map((summary) => summary.position!)
         .toList();
+    final now = DateTime.now();
+    final manualValue = CashValuation(manualCash, const {}, now).valueUsd(now);
     final totalValue = open.fold(
       0.0,
       (sum, position) => sum + position.currentValue,
@@ -195,7 +199,9 @@ extension _HoldingsDesktopView on HoldingsPageState {
               _desktopMetric(
                 context,
                 label: context.l10n.text('Market value'),
-                value: fmtCurrency(totalValue),
+                value: manualValue == null
+                    ? '—'
+                    : fmtCurrency(totalValue + manualValue),
               ),
               _desktopMetric(
                 context,
@@ -357,6 +363,54 @@ extension _HoldingsDesktopView on HoldingsPageState {
                                   ),
                                 ],
                                 rows: [
+                                  for (final holding in manualCash)
+                                    DataRow(
+                                      cells: [
+                                        DataCell(
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.savings_outlined,
+                                                size: 20,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    context.l10n
+                                                        .text(holding.name),
+                                                  ),
+                                                  if (holding
+                                                          .details.interestRate
+                                                      case final rate?)
+                                                    Text(
+                                                      '$rate% annual interest',
+                                                      style: theme
+                                                          .textTheme.bodySmall,
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          onTap: () => showManualCashDialog(
+                                            context,
+                                            profileId,
+                                            holding,
+                                          ),
+                                        ),
+                                        for (var i = 0; i < 3; i++)
+                                          const DataCell(Text('—')),
+                                        DataCell(
+                                          Text(formatManualCash(holding, now)),
+                                        ),
+                                        const DataCell(Text('—')),
+                                        const DataCell(Text('—')),
+                                      ],
+                                    ),
                                   if (showCashRow)
                                     DataRow(
                                       cells: [

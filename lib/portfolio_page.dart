@@ -1,3 +1,5 @@
+import 'package:market_monk/portfolio_period_performance.dart';
+import 'package:market_monk/manual_cash.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,12 +15,15 @@ import 'package:market_monk/app.dart';
 import 'package:market_monk/bottom_nav.dart';
 import 'package:market_monk/chart_colors.dart';
 import 'package:market_monk/currency_buttons.dart';
+import 'package:market_monk/combined_portfolio.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/desktop_context_menu.dart';
 import 'package:market_monk/empty_state.dart';
 import 'package:market_monk/holdings/symbol_summary.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/ibkr_cash.dart';
+import 'package:market_monk/investment_accounting.dart';
+import 'package:market_monk/historical_valuations.dart';
 import 'package:market_monk/ibkr_cash_out_pnl.dart';
 import 'package:market_monk/intraday_market_data.dart';
 import 'package:market_monk/intraday_portfolio.dart';
@@ -44,6 +49,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 part 'portfolio/csv_export.dart';
+part 'portfolio/combined_view.dart';
 part 'portfolio/desktop_allocation.dart';
 part 'portfolio/desktop_portfolio.dart';
 part 'portfolio/portfolio_loading.dart';
@@ -66,6 +72,7 @@ class _LoadedPortfolio {
   final IbkrAccountValue? cashBalance;
   final double? cashUsd;
   final DateTime? asOfDate;
+  final List<CashHolding> manualCash;
 
   const _LoadedPortfolio({
     required this.positions,
@@ -74,6 +81,7 @@ class _LoadedPortfolio {
     this.cashBalance,
     this.cashUsd,
     this.asOfDate,
+    this.manualCash = const [],
   });
 }
 
@@ -346,6 +354,9 @@ class PortfolioPageState extends State<PortfolioPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (context.watch<AccountManager>().combinedPortfolioSelected) {
+      return _CombinedPortfolioView(owner: this);
+    }
     // FX changes must rebuild cached monetary labels immediately.
     context.select<SettingsState, String>((state) => state.displayCurrency);
     if (!_retainBodyOnDeactivation || _portfolioBody == null) {
@@ -496,13 +507,11 @@ class PortfolioPageState extends State<PortfolioPage>
   }
 
   Widget _refreshableState(Widget child) {
-    return RefreshIndicator(
-      triggerMode: RefreshIndicatorTriggerMode.anywhere,
+    final accounts = context.watch<AccountManager>();
+    return _UnavailablePortfolio(
+      profile: accounts.activeAccount,
       onRefresh: _updateCandles,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [SliverFillRemaining(child: child)],
-      ),
+      child: child,
     );
   }
 
@@ -534,8 +543,9 @@ class PortfolioPageState extends State<PortfolioPage>
       if (pnl == null) return null;
       final index = accountNetAssetValueIndexAt(performance, cutoff);
       if (index == null) return null;
-      final basePerUsd = _returnHistory?.rates[performance.dates[index]]
-          ?[performance.currency.toUpperCase()];
+      final basePerUsd = _returnHistory?.rateAt(
+        performance.dates[index],
+      )?[performance.currency.toUpperCase()];
       if (basePerUsd == null || !basePerUsd.isFinite || basePerUsd <= 0) {
         return null;
       }
@@ -545,11 +555,43 @@ class PortfolioPageState extends State<PortfolioPage>
     }
   }
 
+  (String, int, String)? _cashValuationKey;
+  Future<CashValuation>? _cashValuation;
+
   Widget _buildBody(
     BuildContext context,
     AsyncSnapshot<_LoadedPortfolio> snap,
   ) {
+    final settings = context.watch<SettingsState>();
+    final id = context.watch<AccountManager>().activeProfileId;
+    final key = (id, settings.tradesVersion, settings.displayCurrency);
+    if (key != _cashValuationKey) {
+      _cashValuationKey = key;
+      _cashValuation = cashRepository.read(id).then((holdings) {
+        final now = DateTime.now();
+        return CashValuation.load(
+          holdings,
+          cashPortfolioDates(holdings, now),
+          now: now,
+          rateLoader: widget._historyRateLoader,
+          extraCurrencies: holdings.isEmpty ? [] : [key.$3],
+        );
+      });
+    }
+    return FutureBuilder<CashValuation>(
+      key: ValueKey(id),
+      future: _cashValuation,
+      builder: (context, cash) => _buildBodyWithCash(context, snap, cash.data),
+    );
+  }
+
+  Widget _buildBodyWithCash(
+    BuildContext context,
+    AsyncSnapshot<_LoadedPortfolio> snap,
+    CashValuation? manualCash,
+  ) {
     final positions = snap.data?.positions ?? _positions;
+    final hasManualCash = manualCash?.holdings.isNotEmpty ?? false;
     final netLiquidation = snap.data?.netLiquidation ?? _netLiquidation;
     final accounts = context.watch<AccountManager>();
     final cachedPortfolio = accounts.portfolioCacheFor();
@@ -579,11 +621,17 @@ class PortfolioPageState extends State<PortfolioPage>
     );
     final hasLoadError = snap.hasError || _loadError != null;
 
-    if (hasLoadError && positions.isEmpty && cashBalance == null) {
+    if (hasLoadError &&
+        positions.isEmpty &&
+        cashBalance == null &&
+        !hasManualCash) {
       return _refreshableState(_buildLoadError(context));
     }
 
-    if (positions.isEmpty && !snap.hasData && !_hasCachedPortfolio) {
+    if (positions.isEmpty &&
+        !snap.hasData &&
+        !_hasCachedPortfolio &&
+        !hasManualCash) {
       return _refreshableState(
         _pendingRemoteLoads > 0
             ? const Center(child: CircularProgressIndicator())
@@ -603,7 +651,7 @@ class PortfolioPageState extends State<PortfolioPage>
         });
       });
     }
-    if (positions.isEmpty && cashBalance == null) {
+    if (positions.isEmpty && cashBalance == null && !hasManualCash) {
       final ibkrEnabled =
           context.watch<AccountManager>().ibkrConfigFor().enabled;
       return _refreshableState(
@@ -645,11 +693,16 @@ class PortfolioPageState extends State<PortfolioPage>
 
     // The slider is a fixed fortnightly timeline. Do not let partial candle,
     // FX or allocation coverage silently remove stops and change its scale.
-    final historyStart = portfolioInception(performance) ??
+    final holdingsStart = portfolioInception(performance) ??
         (_returnTrades.isEmpty
             ? null
             : (_returnTrades.map((trade) => trade.tradeDate).toList()..sort())
                 .first);
+    final cashStart = manualCash?.inception;
+    final historyStart = cashStart != null &&
+            (holdingsStart == null || cashStart.isBefore(holdingsStart))
+        ? cashStart
+        : holdingsStart;
     _availablePeriods = historyStart == null
         ? const [0]
         : portfolioFortnightlyPeriods(DateTime.now(), historyStart);
@@ -682,13 +735,27 @@ class PortfolioPageState extends State<PortfolioPage>
         ? null
         : _ibkrCashOutSummaryAt(performance, cutoff);
 
-    final resolvedAllocation = intraday
-        ? _intradayAllocationAt(positions, cutoff)
-        : _allocationAt(
-            positions,
-            _period,
-            cashValueUsd: _returnCutoff == null ? cashUsd : null,
-          );
+    final valuationDate = cutoff ?? DateTime.now();
+    final manualUsd = hasManualCash ? manualCash!.valueUsd(valuationDate) : 0.0;
+    final manualReturn = hasManualCash
+        ? manualCash!.performanceAt(
+            valuationDate,
+            context.watch<SettingsState>().displayCurrency,
+          )
+        : null;
+    final displayRate =
+        allRatesFromUsd[context.watch<SettingsState>().displayCurrency] ??
+            double.nan;
+    final resolvedAllocation =
+        positions.isEmpty && netLiquidation == null && cashUsd == null
+            ? <PortfolioAllocation>[]
+            : intraday
+                ? _intradayAllocationAt(positions, cutoff)
+                : _allocationAt(
+                    positions,
+                    _period,
+                    cashValueUsd: _returnCutoff == null ? cashUsd : null,
+                  );
     final historyPending = resolvedAllocation == null;
     if (historyPending) {
       final missingPeriod = _period;
@@ -701,16 +768,62 @@ class PortfolioPageState extends State<PortfolioPage>
         });
       }
     }
-    final allocation = resolvedAllocation ?? const <PortfolioAllocation>[];
-    final totalGain = switch (true) {
-      _ when historyPending => double.nan,
+    final displayCode = context.watch<SettingsState>().displayCurrency;
+    final historicalDisplayRate =
+        cutoff == null ? null : _returnHistory?.rateAt(cutoff)?[displayCode];
+    final localHistoricalFx = !accounts.ibkrConfigFor().enabled &&
+        cutoff != null &&
+        historicalDisplayRate != null &&
+        displayRate.isFinite &&
+        displayRate > 0;
+    final allocation = [
+      for (final item in resolvedAllocation ?? const <PortfolioAllocation>[])
+        if (localHistoricalFx)
+          PortfolioAllocation(
+            item.symbol,
+            item.name,
+            item.value * historicalDisplayRate / displayRate,
+            isCash: item.isCash,
+          )
+        else
+          item,
+      if (hasManualCash) ...manualCash!.allocationAt(valuationDate),
+    ];
+    final recorded = !accounts.ibkrConfigFor().enabled &&
+            (displayCode == 'USD' || displayCode == 'NZD')
+        ? HistoricalValuationBook.loaded?.accountFor(accounts.activeProfileId)
+        : null;
+    final recordedReturn = cutoff == null || recorded == null
+        ? null
+        : historicalPerformance(
+            recorded.lifetimePoints,
+            displayCode,
+            displayRate,
+            end: cutoff,
+          );
+    final localHistoricalReturn = cutoff == null ||
+            intraday ||
+            accounts.ibkrConfigFor().enabled ||
+            resolvedAllocation == null
+        ? null
+        : _returnHistory?.holdingsReturnAt(
+            resolvedAllocation,
+            cutoff,
+            displayCode,
+            displayRate,
+          );
+    final baseGain = switch (true) {
+      _ when historyPending && recordedReturn == null => double.nan,
       _ when cutoff == null => cashOutSummary?.gainUsd ?? openGainUsd,
       _ when intradayValueUsd != null && _intradayCurrentValueUsd != null =>
         _intradayCurrentValueUsd! - intradayValueUsd,
-      _ => historicalCashOut?.gainUsd ?? double.nan,
+      _ => historicalCashOut?.gainUsd ??
+          recordedReturn?.gain ??
+          localHistoricalReturn?.gain ??
+          double.nan,
     };
-    final totalGainPct = switch (true) {
-      _ when historyPending => double.nan,
+    final baseGainPct = switch (true) {
+      _ when historyPending && recordedReturn == null => double.nan,
       _ when cutoff == null => cashOutSummary?.gainPct ??
           (openBasisUsd > 0 ? (openGainUsd / openBasisUsd) * 100 : double.nan),
       _
@@ -718,8 +831,28 @@ class PortfolioPageState extends State<PortfolioPage>
               _intradayCurrentValueUsd != null &&
               intradayValueUsd != 0 =>
         (_intradayCurrentValueUsd! / intradayValueUsd - 1) * 100,
-      _ => historicalCashOut?.gainPct ?? double.nan,
+      _ => historicalCashOut?.gainPct ??
+          recordedReturn?.percent ??
+          localHistoricalReturn?.percent ??
+          double.nan,
     };
+    final cashGainUsd = (manualReturn?.gain ?? double.nan) / displayRate;
+    final cashBasisUsd = (manualReturn?.basis ?? double.nan) / displayRate;
+    final baseBasis = recordedReturn?.basis ??
+        localHistoricalReturn?.basis ??
+        (cutoff == null && cashOutSummary == null
+            ? openBasisUsd
+            : baseGainPct == 0
+                ? (navUsd ?? totalValue + (cashUsd ?? 0)) - baseGain
+                : baseGain / (baseGainPct / 100));
+    final onlyCash =
+        positions.isEmpty && netLiquidation == null && cashUsd == null;
+    final totalGain =
+        hasManualCash ? (onlyCash ? 0 : baseGain) + cashGainUsd : baseGain;
+    final basis = (onlyCash ? 0 : baseBasis) + cashBasisUsd;
+    final totalGainPct = hasManualCash
+        ? (basis > 0 ? totalGain / basis * 100 : double.nan)
+        : baseGainPct;
     final allocationTotal = allocation.fold<double>(
       0,
       (sum, holding) => sum + holding.value,
@@ -735,16 +868,44 @@ class PortfolioPageState extends State<PortfolioPage>
         : accountNetAssetValueIndexAt(performance, cutoff);
     final historicalRate = navIndex == null
         ? null
-        : _returnHistory?.rates[performance!.dates[navIndex]]
-            ?[performance.currency.toUpperCase()];
+        : _returnHistory?.rateAt(
+            performance!.dates[navIndex],
+          )?[performance.currency.toUpperCase()];
+    final recordedValue = cutoff == null || recorded == null
+        ? null
+        : recorded.lifetimePoints
+            .where((p) => !temporalFxDay(p.date).isAfter(temporalFxDay(cutoff)))
+            .lastOrNull;
     final String displayTotal;
-    if (historyPending) {
+    if (recordedValue != null &&
+        temporalFxDay(cutoff!)
+                .difference(temporalFxDay(recordedValue.date))
+                .inDays <=
+            7 &&
+        displayRate > 0 &&
+        displayRate.isFinite &&
+        manualUsd != null) {
+      displayTotal = fmtCurrency(
+        recordedValue.value(displayCode) / displayRate + manualUsd,
+      );
+    } else if (historyPending) {
       displayTotal = '—';
+    } else if (manualUsd == null) {
+      displayTotal = 'Unavailable';
     } else if (intraday && intradayValueUsd != null) {
-      displayTotal = fmtCurrency(intradayValueUsd);
+      displayTotal = fmtCurrency(intradayValueUsd + manualUsd);
     } else if (cutoff == null) {
       if (netLiquidation == null) {
-        displayTotal = fmtCurrency(totalValue + (cashUsd ?? 0));
+        displayTotal = fmtCurrency(totalValue + (cashUsd ?? 0) + manualUsd);
+      } else if (hasManualCash) {
+        final normalizedNav = navUsd ??
+            (allRatesFromUsd[netLiquidation.currency] == null
+                ? null
+                : netLiquidation.value /
+                    allRatesFromUsd[netLiquidation.currency]!);
+        displayTotal = normalizedNav == null
+            ? 'Unavailable'
+            : fmtCurrency(normalizedNav + manualUsd);
       } else if (allRatesFromUsd.containsKey(netLiquidation.currency)) {
         displayTotal = fmtNativeCurrency(
           netLiquidation.value,
@@ -760,7 +921,7 @@ class PortfolioPageState extends State<PortfolioPage>
     } else if (historicalRate == null) {
       displayTotal = 'Unavailable';
     } else {
-      displayTotal = fmtCurrency(historicalNav / historicalRate);
+      displayTotal = fmtCurrency(historicalNav / historicalRate + manualUsd);
     }
     final totalLabel = switch (true) {
       _ when intraday => 'Account value',
@@ -790,7 +951,9 @@ class PortfolioPageState extends State<PortfolioPage>
       (index) => MarketDonutSlice(
         value: sorted[index].value,
         color: colors[index],
-        label: sorted[index].symbol,
+        label: sorted[index].symbol.startsWith('cash:')
+            ? sorted[index].name
+            : sorted[index].symbol,
       ),
     );
 
@@ -806,7 +969,9 @@ class PortfolioPageState extends State<PortfolioPage>
         cashBalance: _returnCutoff == null ? cashBalance : null,
         totalGain: totalGain,
         totalGainPct: totalGainPct,
-        isCashOut: cutoff == null ? cashOutSummary != null : !intraday,
+        isCashOut: cutoff == null
+            ? cashOutSummary != null || hasManualCash
+            : !intraday,
         hasRefreshWarning: hasLoadError,
         historyPending: historyPending,
       );
@@ -833,7 +998,7 @@ class PortfolioPageState extends State<PortfolioPage>
                 totalLabel: totalLabel,
                 totalGain: totalGain,
                 totalGainPct: totalGainPct,
-                historyPending: historyPending,
+                historyPending: historyPending && recordedReturn == null,
                 onExport: () => runDetachedTask(
                   _exportCsv(context, positions),
                   'Failed to export portfolio CSV',

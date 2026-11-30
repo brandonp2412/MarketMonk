@@ -106,7 +106,7 @@ void _validateSource(
   }
   final version = source.userVersion;
   if (unified
-      ? version != expectedSchemaVersion
+      ? version < 2 || version > expectedSchemaVersion!
       : version < 8 || version > 12) {
     throw FormatException(
       'Unsupported SQLite backup version $version',
@@ -135,7 +135,16 @@ Future<void> _validateUnifiedSource(
     unified: true,
     expectedSchemaVersion: destination.schemaVersion,
   );
-  final expected = destination.allTables.map((t) => t.actualTableName).toList();
+  final oldSchema = source.userVersion == 2;
+  final expected = destination.allTables
+      .where(
+        (table) =>
+            !oldSchema ||
+            (table != destination.manualCashHoldings &&
+                table != destination.manualCashAdjustments),
+      )
+      .map((table) => table.actualTableName);
+
   final names = _tableNames(source);
   if (!names.containsAll(expected)) {
     throw const FormatException('Backup is missing unified SQLite tables');
@@ -216,7 +225,11 @@ Future<void> _restoreUnified(
 ) async {
   await destination.transaction(() async {
     await _clearDestination(destination);
-    final tables = destination.allTables.map((t) => t.actualTableName).toList();
+    final names = _tableNames(source);
+    final tables = destination.allTables
+        .map((t) => t.actualTableName)
+        .where(names.contains)
+        .toList();
     for (final table in ['profiles', ...tables.where((t) => t != 'profiles')]) {
       await _insertAllRows(destination, source, table);
     }

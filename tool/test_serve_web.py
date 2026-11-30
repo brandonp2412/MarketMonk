@@ -48,6 +48,31 @@ class WebGatewayTests(unittest.TestCase):
         )
         self.assertLess(series["timestamp"][0], series["timestamp"][1])
 
+    def test_etf_intraday_fallback_uses_etf_asset_class(self):
+        for symbol in ("VOO", "VXUS"):
+            with self.subTest(symbol=symbol), patch.object(
+                gateway, "nasdaq_data",
+                side_effect=[ValueError("Symbol not exists"), {
+                    "chart": [{"x": 1795795200000, "y": 100.5}],
+                }],
+            ) as fetch:
+                response = gateway.chart_fallback(
+                    symbol, {"range": ["1d"], "interval": ["1m"]}
+                )
+                self.assertEqual(response["chart"]["result"][0]["meta"]["regularMarketPrice"], 100.5)
+                self.assertEqual([c.args[1]["assetclass"] for c in fetch.call_args_list], ["stocks", "etf"])
+
+    def test_etf_historical_fallback_uses_etf_asset_class(self):
+        with patch.object(gateway, "nasdaq_data", side_effect=[
+            ValueError("Symbol not exists"), {"tradesTable": {"rows": [
+                {"date": "11/27/2026", "open": "100", "high": "102",
+                 "low": "99", "close": "101", "volume": "1000"},
+            ]}},
+        ]) as fetch:
+            response = gateway.chart_fallback("VOO", {"range": ["1mo"]})
+            self.assertEqual(response["chart"]["result"][0]["meta"]["regularMarketPrice"], 101)
+            self.assertEqual([c.args[1]["assetclass"] for c in fetch.call_args_list], ["stocks", "etf"])
+
     def test_rejects_unsupported_paths_and_tickers(self):
         with self.assertRaises(ValueError):
             gateway.get_market_data("/admin", "")

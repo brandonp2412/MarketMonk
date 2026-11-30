@@ -66,9 +66,7 @@ class _SymbolTile extends StatelessWidget {
       subtitle: position != null
           ? Text(
               changePct == null
-                  ? (temporalRatesLoading
-                      ? 'Loading historical FX…'
-                      : 'Historical FX unavailable')
+                  ? '—'
                   : '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%',
               style: TextStyle(
                 color: (changePct ?? 0) >= 0 ? Colors.green : Colors.redAccent,

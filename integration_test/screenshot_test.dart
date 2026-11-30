@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
+import 'package:market_monk/accounts_page.dart';
+import 'package:market_monk/accounts/account_manager.dart';
+import 'package:market_monk/charts/chart_widgets.dart';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
@@ -24,172 +29,94 @@ import '../test/sqlite_test_support.dart';
 
 final DateTime _mockToday = canonicalMarketDay(DateTime.now());
 
-List<TradesCompanion> mockTrades = [
-  TradesCompanion.insert(
-    profileId: 'profile-default',
-    quantity: 5,
-    tradeDate: _mockToday.subtract(const Duration(days: 210)),
-    tradeType: 'open',
-    name: 'GameStop',
-    symbol: 'GME',
-    price: 30.25,
-  ),
-  TradesCompanion.insert(
-    profileId: 'profile-default',
-    quantity: 10,
-    tradeDate: _mockToday.subtract(const Duration(days: 196)),
-    tradeType: 'open',
-    name: 'Apple Inc.',
-    symbol: 'AAPL',
-    price: 176.75,
-  ),
-  TradesCompanion.insert(
-    profileId: 'profile-default',
-    quantity: 3,
-    tradeDate: _mockToday.subtract(const Duration(days: 182)),
-    tradeType: 'open',
-    name: 'Tesla Inc.',
-    symbol: 'TSLA',
-    price: 243.00,
-  ),
-  TradesCompanion.insert(
-    profileId: 'profile-default',
-    quantity: 15,
-    tradeDate: _mockToday.subtract(const Duration(days: 168)),
-    tradeType: 'open',
-    name: 'Microsoft Corporation',
-    symbol: 'MSFT',
-    price: 337.35,
-  ),
-  TradesCompanion.insert(
-    profileId: 'profile-default',
-    quantity: 8,
-    tradeDate: _mockToday.subtract(const Duration(days: 154)),
-    tradeType: 'open',
-    name: 'Amazon.com Inc',
-    symbol: 'AMZN',
-    price: 129.40,
-  ),
+const _assets = <(String, String, double, double, double)>[
+  ('VOO', 'Vanguard S&P 500 ETF', 420, 540, 42),
+  ('NVDA', 'NVIDIA Corporation', 91, 148, 60),
+  ('MSFT', 'Microsoft Corporation', 412, 478, 18),
+  ('AAPL', 'Apple Inc.', 225, 213, 25),
+  ('AMZN', 'Amazon.com Inc.', 168, 206, 30),
+  ('VXUS', 'Vanguard Total International Stock ETF', 58, 69, 90),
+  ('TSLA', 'Tesla Inc.', 280, 254, 12),
 ];
 
-List<CandlesCompanion> _mockCandlesFor(
-  String symbol,
-  double basePrice,
-  List<double> movement,
-) {
-  final start = DateTime(
-    _mockToday.year - 1,
-    _mockToday.month,
-    _mockToday.day - 7,
-  );
-  final historyDays = _mockToday.difference(start).inDays;
-  return [
-    for (var index = 0; index < movement.length; index++)
-      CandlesCompanion.insert(
-        symbol: symbol,
-        date: _mockToday.subtract(
-          Duration(
-            days: (historyDays *
-                    (movement.length - 1 - index) /
-                    (movement.length - 1))
-                .round(),
-          ),
-        ),
-        close: Value(basePrice + movement[index]),
-      ),
-  ];
+double _price(int asset, int day) {
+  final (_, _, start, end, _) = _assets[asset];
+  final progress = day / 420;
+  final wave = math.sin(day / 17 + asset) * 0.035 +
+      math.sin(day / 5 + asset * 2) * 0.014;
+  final dip = math.exp(-math.pow((day - 265) / 23, 2)) * 0.08;
+  return (start + (end - start) * progress) *
+      (1 + (wave - dip) * math.sin(math.pi * progress));
 }
 
-List<CandlesCompanion> mockCandles = [
-  ..._mockCandlesFor('GME', 30.0, [
-    -2.4,
-    -1.1,
-    0.6,
-    -0.3,
-    1.8,
-    0.9,
-    2.6,
-    1.7,
-    3.4,
-    2.5,
-    4.2,
-    3.7,
-    5.1,
-  ]),
-  ..._mockCandlesFor('AAPL', 175.0, [
-    -8.0,
-    -4.5,
-    -6.0,
-    -1.5,
-    2.0,
-    0.5,
-    4.0,
-    7.5,
-    5.0,
-    9.0,
-    12.0,
-    10.0,
-    15.0,
-  ]),
-  ..._mockCandlesFor('TSLA', 242.0, [
-    -18.0,
-    -9.0,
-    -13.0,
-    3.0,
-    15.0,
-    8.0,
-    22.0,
-    11.0,
-    28.0,
-    18.0,
-    34.0,
-    25.0,
-    40.0,
-  ]),
-  ..._mockCandlesFor('MSFT', 337.0, [
-    -15.0,
-    -8.0,
-    -11.0,
-    -3.0,
-    5.0,
-    2.0,
-    10.0,
-    14.0,
-    11.0,
-    19.0,
-    23.0,
-    20.0,
-    28.0,
-  ]),
-  ..._mockCandlesFor('AMZN', 129.0, [
-    -7.0,
-    -3.0,
-    -5.0,
-    1.0,
-    4.0,
-    2.0,
-    7.0,
-    10.0,
-    8.0,
-    13.0,
-    16.0,
-    14.0,
-    19.0,
-  ]),
-];
+List<CandlesCompanion> get mockCandles => [
+      for (var a = 0; a < _assets.length; a++)
+        for (var day = 0; day <= 420; day++)
+          CandlesCompanion.insert(
+            symbol: _assets[a].$1,
+            date: _mockToday.subtract(Duration(days: 420 - day)),
+            open: Value(_price(a, day) * 0.993),
+            high: Value(_price(a, day) * 1.012),
+            low: Value(_price(a, day) * 0.986),
+            close: Value(_price(a, day)),
+            adjClose: Value(_price(a, day)),
+            volume: Value(1800000 + day * 1300),
+            rawCurrency: const Value('USD'),
+          ),
+    ];
+
+List<TradesCompanion> get mockTrades => [
+      for (var a = 0; a < _assets.length; a++)
+        for (var lot = 0; lot < 3; lot++)
+          TradesCompanion.insert(
+            profileId: 'profile-default',
+            symbol: _assets[a].$1,
+            name: _assets[a].$2,
+            quantity: _assets[a].$5 / 3,
+            price: _price(a, 45 + a * 7 + lot * 70),
+            tradeType: 'open',
+            tradeDate:
+                _mockToday.subtract(Duration(days: 375 - a * 7 - lot * 70)),
+            commission: const Value(1.25),
+            rawCurrency: const Value('USD'),
+            usdRateAtTrade: const Value(1),
+          ),
+      TradesCompanion.insert(
+        profileId: 'profile-default',
+        symbol: 'NVDA',
+        name: 'NVIDIA Corporation',
+        quantity: -8,
+        price: 135.20,
+        tradeType: 'close',
+        tradeDate: _mockToday.subtract(const Duration(days: 48)),
+        commission: const Value(1.25),
+        realizedPL: const Value(230.40),
+        rawCurrency: const Value('USD'),
+        usdRateAtTrade: const Value(1),
+      ),
+    ];
+
+String get _theme =>
+    kIsWeb ? Uri.base.queryParameters['theme'] ?? 'dark' : 'dark';
+bool get _full => kIsWeb && Uri.base.queryParameters['gallery'] == 'full';
 
 enum TabBarState { chart, portfolio, holdings }
 
 Future<void> appWrapper(WidgetTester tester) async {
   WidgetsFlutterBinding.ensureInitialized();
   await seedTestSqlite({
-    'theme': 'ThemeMode.dark',
+    'theme': _theme == 'light' ? 'ThemeMode.light' : 'ThemeMode.dark',
+    'pureBlack': _theme == 'amoled',
+    'favoriteStocks': ['NVDA', 'VOO', 'MSFT'],
+    'favoriteName:NVDA': 'NVIDIA Corporation',
+    'favoriteName:VOO': 'Vanguard S&P 500 ETF',
+    'favoriteName:MSFT': 'Microsoft Corporation',
     'systemColors': false,
     'curveLines': true,
     'displayCurrency': 'USD',
     'visibleCurrencies': ['USD'],
   });
-  for (final symbol in ['GME', 'AAPL', 'TSLA', 'MSFT', 'AMZN']) {
+  for (final (symbol, _, _, _, _) in _assets) {
     await upsertSymbolCurrencyMetadata(symbol, 'USD');
   }
   allRatesFromUsd['USD'] = 1.0;
@@ -249,6 +176,7 @@ Future<void> generateScreenshot({
   required String screenshotName,
   required TabBarState tabBarState,
   Future<void> Function(BuildContext context)? navigateToPage,
+  Future<void> Function(WidgetTester)? interact,
 }) async {
   final requests = <Uri>[];
   final client = MockClient((request) async {
@@ -297,7 +225,11 @@ Future<void> generateScreenshot({
 
       await tester.pumpAndSettle();
 
-      if (tabBarState == TabBarState.chart && navigateToPage == null) {
+      if (interact != null) await interact(tester);
+
+      if (tabBarState == TabBarState.chart &&
+          navigateToPage == null &&
+          interact == null) {
         final chartFinder = find.byType(MarketLineChart);
         expect(chartFinder, findsWidgets);
         final chart = tester.widget<MarketLineChart>(chartFinder.first);
@@ -309,7 +241,7 @@ Future<void> generateScreenshot({
         );
       }
 
-      await binding.convertFlutterSurfaceToImage();
+      if (!kIsWeb) await binding.convertFlutterSurfaceToImage();
       await tester.pumpAndSettle();
       await binding.takeScreenshot(screenshotName);
     },
@@ -317,107 +249,205 @@ Future<void> generateScreenshot({
   );
 }
 
-void main() {
-  IntegrationTestWidgetsFlutterBinding binding =
-      IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
-  group("Generate default screenshots ", () {
-    testWidgets(
-      "ChartPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '1_en-US',
-        tabBarState: TabBarState.chart,
-      ),
-    );
-
-    testWidgets(
-      "PortfolioPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '2_en-US',
-        tabBarState: TabBarState.portfolio,
-      ),
-    );
-
-    testWidgets(
-      "SettingsPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '3_en-US',
-        navigateToPage: (context) async =>
-            navigateTo(context: context, page: const SettingsPage()),
-        tabBarState: TabBarState.portfolio,
-      ),
-    );
-
-    testWidgets(
-      "EditTickerPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '4_en-US',
-        navigateToPage: (context) async => navigateTo(
-          context: context,
-          page: const EditTickerPage(symbol: 'GME'),
+Future<void> _history(BuildContext context) async {
+  final rows =
+      mockTrades.where((trade) => trade.symbol.value == 'NVDA').toList();
+  navigateTo(
+    context: context,
+    page: TradeHistoryPage(
+      summary: SymbolSummary(
+        symbol: 'NVDA',
+        name: 'NVIDIA Corporation',
+        position: Position(
+          symbol: 'NVDA',
+          name: 'NVIDIA Corporation',
+          nativeCurrency: 'USD',
+          netShares: 52,
+          avgCost: rows
+                  .take(3)
+                  .map((row) => row.price.value)
+                  .reduce((a, b) => a + b) /
+              3,
+          currentPrice: 148,
+          firstBuyDate: rows.first.tradeDate.value,
+          lastBuyDate: rows[2].tradeDate.value,
         ),
-        tabBarState: TabBarState.portfolio,
-      ),
-    );
-
-    testWidgets(
-      "HoldingsPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '5_en-US',
-        tabBarState: TabBarState.holdings,
-      ),
-    );
-
-    testWidgets(
-      "HoldingHistoryPage",
-      (tester) async => await generateScreenshot(
-        binding: binding,
-        tester: tester,
-        screenshotName: '6_en-US',
-        tabBarState: TabBarState.holdings,
-        navigateToPage: (context) async => navigateTo(
-          context: context,
-          page: TradeHistoryPage(
-            summary: SymbolSummary(
-              symbol: 'GME',
-              name: "GameStop",
-              position: Position(
-                symbol: 'GME',
-                name: 'GameStop',
-                nativeCurrency: 'USD',
-                netShares: 5,
-                avgCost: 30.23,
-                currentPrice: 30.23,
-                firstBuyDate: DateTime.now(),
-                lastBuyDate: DateTime.now(),
-              ),
-              trades: [
-                Trade(
-                  id: 1,
-                  symbol: 'GME',
-                  name: 'GameStop',
-                  quantity: 5,
-                  price: 30.23,
-                  tradeType: 'open',
-                  tradeDate: DateTime.now(),
-                  realizedPL: 0.5,
-                  commission: 0.02,
-                ),
-              ],
+        trades: [
+          for (var i = 0; i < rows.length; i++)
+            Trade(
+              id: i + 1,
+              symbol: 'NVDA',
+              name: 'NVIDIA Corporation',
+              quantity: rows[i].quantity.value,
+              price: rows[i].price.value,
+              tradeType: rows[i].tradeType.value,
+              tradeDate: rows[i].tradeDate.value,
+              realizedPL:
+                  rows[i].realizedPL.present ? rows[i].realizedPL.value : 0,
+              commission: 1.25,
+              rawCurrency: 'USD',
             ),
-          ),
-        ),
+        ],
+      ),
+    ),
+  );
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  void shot(
+    String name,
+    TabBarState tab, {
+    Future<void> Function(BuildContext)? page,
+    Future<void> Function(WidgetTester)? interact,
+  }) {
+    testWidgets(
+      name,
+      (tester) => generateScreenshot(
+        binding: binding,
+        tester: tester,
+        screenshotName: name,
+        tabBarState: tab,
+        navigateToPage: page,
+        interact: interact,
       ),
     );
-  });
+  }
+
+  final chart = TabBarState.chart;
+  final portfolio = TabBarState.portfolio;
+  final holdings = TabBarState.holdings;
+  Future<void> settings(BuildContext c) async =>
+      navigateTo(context: c, page: const SettingsPage());
+  Future<void> accounts(BuildContext c) async =>
+      navigateTo(context: c, page: const AccountsPage());
+  Future<void> ticker(BuildContext c) async =>
+      navigateTo(context: c, page: const EditTickerPage(symbol: 'NVDA'));
+  Future<void> addTrade(BuildContext c) async =>
+      navigateTo(context: c, page: const EditTickerPage());
+  Future<void> tap(WidgetTester tester, String key) async {
+    final target = find.byKey(Key(key));
+    expect(target, findsOneWidget);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> candles(WidgetTester tester) async {
+    final context = getBuildContext(tester, chart);
+    await context.read<SettingsState>().setShowCandlesticks(true);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> fillTrade(WidgetTester tester) async {
+    for (final (label, value) in [
+      ('Amount', '12'),
+      ('Price', '148.00'),
+      ('Quote currency', 'USD'),
+    ]) {
+      final field = find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            (w.decoration?.labelText == label ||
+                (label == 'Quote currency' &&
+                    (w.decoration?.labelText ?? '')
+                        .startsWith('Original quote unit'))),
+      );
+      expect(field, findsOneWidget);
+      tester.widget<TextField>(field).controller!.text = value;
+      await tester.pump();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chartSettings(WidgetTester tester) async {
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('settings-search')),
+    );
+    field.controller!.text = 'Charts';
+    field.onChanged!('Charts');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> populatedAccounts(WidgetTester tester) async {
+    final context = tester.element(find.byType(AccountsPage));
+    final manager = context.read<AccountManager>();
+    await manager.addAccount('Retirement');
+    await manager.addAccount('Long-term investing');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pastAllocation(WidgetTester tester) async {
+    final slider = find.byKey(const Key('portfolio-return-period'));
+    expect(slider, findsOneWidget);
+    final control = tester.widget<Slider>(slider);
+    expect(control.max, greaterThan(1));
+    control.onChanged!(control.max / 2);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> rollingAverage(WidgetTester tester) async {
+    final context = getBuildContext(tester, chart);
+    await context.read<SettingsState>().setShowRollingAverage(true);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> sellTrade(WidgetTester tester) async {
+    await fillTrade(tester);
+    await tester.tap(find.text('Sell'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> favorite(WidgetTester tester) async {
+    final symbol = find
+        .byWidgetPredicate((w) => w is FavoriteChartCard && w.symbol == 'NVDA')
+        .hitTestable();
+    expect(symbol, findsWidgets);
+    await tester.tap(symbol.first);
+    await tester.pumpAndSettle();
+  }
+
+  if (!_full) {
+    shot('1_en-US', chart);
+    shot('2_en-US', portfolio);
+    shot('3_en-US', holdings);
+    shot('4_en-US', holdings, page: _history);
+    shot('5_en-US', chart, interact: favorite);
+    shot('6_en-US', portfolio, page: ticker, interact: fillTrade);
+    shot('7_en-US', portfolio, page: settings);
+    shot('8_en-US', chart, interact: candles);
+    return;
+  }
+  shot('full-chart', chart);
+  shot('full-portfolio', portfolio);
+  shot('full-holdings', holdings);
+  shot('full-trade-history', holdings, page: _history);
+  shot('full-benchmark-comparison', chart, interact: favorite);
+  shot('full-edit-ticker', portfolio, page: ticker, interact: fillTrade);
+  shot('full-settings', portfolio, page: settings);
+  shot('full-candlesticks', chart, interact: candles);
+  shot('full-accounts', portfolio, page: accounts, interact: populatedAccounts);
+  shot('full-add-trade', holdings, page: addTrade);
+  shot('full-sell-trade', holdings, page: ticker, interact: sellTrade);
+  shot('full-historical-allocation', portfolio, interact: pastAllocation);
+  shot(
+    'full-chart-settings',
+    portfolio,
+    page: settings,
+    interact: chartSettings,
+  );
+  shot('full-rolling-average', chart, interact: rollingAverage);
+  shot(
+    'full-chart-one-month',
+    chart,
+    interact: (t) => tap(t, 'chart-period-1m'),
+  );
+  shot(
+    'full-chart-six-months',
+    chart,
+    interact: (t) => tap(t, 'chart-period-6m'),
+  );
 }

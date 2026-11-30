@@ -154,4 +154,43 @@ void main() {
       1250,
     );
   });
+
+  test('large native restore refreshes a live background database', () async {
+    await source.customStatement("""
+      WITH RECURSIVE days(n) AS (
+        SELECT 1 UNION ALL SELECT n + 1 FROM days WHERE n < 90000
+      )
+      INSERT INTO candles (symbol, date, close)
+      SELECT 'RESTORE', n * 86400, n FROM days
+    """);
+    final target = File('${directory.path}/large.sqlite');
+    await snapshotUnifiedDatabase(source, target);
+    final live = Database.connect(
+      NativeDatabase.createInBackground(
+        File('${directory.path}/live.sqlite'),
+      ),
+    );
+    try {
+      await live.upsertCandle(
+        symbol: 'OLD',
+        date: DateTime.utc(2020),
+        open: 1,
+        high: 1,
+        low: 1,
+        close: 1,
+        volume: 1,
+        adjClose: 1,
+      );
+      await restoreUnifiedDatabase(live, target);
+      expect(await live.readCandles('OLD'), isEmpty);
+      final count = await live
+          .customSelect(
+            "SELECT count(*) AS c FROM candles WHERE symbol = 'RESTORE'",
+          )
+          .getSingle();
+      expect(count.read<int>('c'), 90000);
+    } finally {
+      await live.close();
+    }
+  });
 }

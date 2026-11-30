@@ -68,6 +68,8 @@ class Trade {
     Candles,
     SymbolMetadata,
     QuoteCurrencyChanges,
+    ManualCashHoldings,
+    ManualCashAdjustments,
   ],
 )
 class Database extends _$Database {
@@ -87,7 +89,7 @@ class Database extends _$Database {
   }) : _legacySnapshotLoader = legacySnapshotLoader;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   Future<void> validateSchema() => schema.validateDatabaseSchema(this);
 
@@ -123,6 +125,9 @@ class Database extends _$Database {
           await customStatement(
             'DROP INDEX IF EXISTS idx_quote_currency_changes_symbol_date',
           );
+          await customStatement(
+            'DROP INDEX IF EXISTS idx_manual_cash_adjustments_holding_day',
+          );
           await migrator.createAll();
         },
         onUpgrade: (migrator, from, to) async {
@@ -133,6 +138,11 @@ class Database extends _$Database {
             await migrator.addColumn(candles, candles.rawCurrency);
             await migrator.createTable(quoteCurrencyChanges);
             await migrator.createIndex(idxQuoteCurrencyChangesSymbolDate);
+          }
+          if (from < 3) {
+            await migrator.createTable(manualCashHoldings);
+            await migrator.createTable(manualCashAdjustments);
+            await migrator.createIndex(idxManualCashAdjustmentsHoldingDay);
           }
         },
         beforeOpen: (_) async {

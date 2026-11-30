@@ -68,6 +68,33 @@ void main() {
     await _disposeTestApp(tester);
   });
 
+  testWidgets('holdings FAB clears the floating dock by the standard margin',
+      (tester) async {
+    await seedTestSqlite({'startPage': 2});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 850);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final accounts = testAccountManager();
+    final settings = SettingsState();
+    await settings.initialized;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fab = tester.getRect(find.byKey(const Key('holdings-add')));
+    final dock = tester.getRect(find.byType(BottomNav));
+    // The dock's visible surface starts 16 px inside its top padding.
+    expect(dock.top + 16 - fab.bottom, closeTo(16, 1));
+    await _disposeTestApp(tester);
+  });
+
   testWidgets('mobile pages activate only after the slide settles',
       (tester) async {
     await seedTestSqlite({});

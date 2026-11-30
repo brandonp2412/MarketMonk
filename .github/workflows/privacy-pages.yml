@@ -7,6 +7,26 @@ on:
         description: Commit published by the manual release workflow
         required: true
         type: string
+      gallery_run_id:
+        required: false
+        type: string
+      gallery_ref:
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: Web app commit to publish (use the currently deployed commit for gallery-only updates)
+        required: true
+        type: string
+      gallery_run_id:
+        description: Workflow run containing the screenshot gallery artifact
+        required: false
+        type: string
+      gallery_ref:
+        description: Git ref containing a locally verified screenshot gallery
+        required: false
+        type: string
 
 permissions:
   actions: read
@@ -49,6 +69,48 @@ jobs:
           test -s build/web/privacy-policy.html
           test -s build/web/sqlite3.wasm
           test -s build/web/drift_worker.dart.js
+
+      - name: Validate manual gallery source
+        if: inputs.gallery_run_id != '' && inputs.gallery_ref != ''
+        env:
+          GALLERY_RUN_ID: ${{ inputs.gallery_run_id }}
+          GALLERY_REF: ${{ inputs.gallery_ref }}
+        run: |
+          if [[ -n "$GALLERY_RUN_ID" && -n "$GALLERY_REF" ]]; then
+            echo "::error::Specify exactly one gallery source"
+            exit 1
+          fi
+
+      - name: Download screenshot gallery
+        if: inputs.gallery_ref == ''
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: marketmonk-screenshot-gallery
+          path: build/web/screenshots
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.gallery_run_id || github.run_id }}
+
+      - name: Checkout verified gallery
+        if: inputs.gallery_ref != ''
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.gallery_ref }}
+          path: verified-gallery
+          persist-credentials: false
+
+      - name: Copy verified gallery
+        if: inputs.gallery_ref != ''
+        run: cp -r verified-gallery/screenshots build/web/screenshots
+
+      - name: Validate screenshot gallery
+        run: |
+          test -s build/web/screenshots/index.html
+          for profile in phoneScreenshots sevenInchScreenshots tenInchScreenshots desktop; do
+            test "$(find "build/web/screenshots/$profile" -maxdepth 1 -name '*.png' | wc -l)" -eq 16
+            for theme in light amoled; do
+              test "$(find "build/web/screenshots/$theme/$profile" -maxdepth 1 -name '*.png' | wc -l)" -eq 16
+            done
+          done
 
       - name: Upload web app and documentation
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

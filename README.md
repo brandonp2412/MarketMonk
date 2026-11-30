@@ -29,13 +29,17 @@ MarketMonk helps you follow stock prices, track your holdings, and see how your 
 - ⚙️ Choose your chart settings, currencies, and dashboard layout
 
 <p align="center">
-    <img alt="MarketMonk holdings overview" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_en-US.png" height="700"/>
-    <img alt="MarketMonk holding trade history" src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_en-US.png" height="700"/>
-    <img alt="MarketMonk edit ticker screen" src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_en-US.png" height="700"/>
-    <img alt="MarketMonk settings screen" src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" height="700"/>
-    <img alt="MarketMonk stock chart" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" height="700"/>
-    <img alt="MarketMonk portfolio screen" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" height="700"/>
+    <img alt="MarketMonk portfolio performance chart" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" height="700"/>
+    <img alt="MarketMonk portfolio allocation" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" height="700"/>
+    <img alt="MarketMonk holdings overview" src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" height="700"/>
+    <img alt="MarketMonk holding trade history" src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_en-US.png" height="700"/>
+    <img alt="MarketMonk benchmark comparison" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_en-US.png" height="700"/>
+    <img alt="MarketMonk add a trade" src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_en-US.png" height="700"/>
+    <img alt="MarketMonk settings" src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_en-US.png" height="700"/>
+    <img alt="MarketMonk candlestick chart" src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_en-US.png" height="700"/>
 </p>
+
+[View all screenshots — phone, tablets and desktop](https://brandonp2412.github.io/MarketMonk/screenshots/)
 
 # Donations
 
@@ -57,6 +61,15 @@ Use the pinned SDK: `./flutter/bin/flutter run -d linux`, or
 `./scripts/run_linux.sh`. The VS Code workspace also selects `flutter/`.
 `scripts/watch.sh` watches Dart sources and requests reloads only for Flutter
 sessions running from this repository.
+
+For a functional local web preview, build with
+`./flutter/bin/flutter build web` and serve it using
+`python3 tool/serve_web.py --port 8765`. Open
+[http://localhost:8765/](http://localhost:8765/).
+Flutter's standalone Chrome/web-server preview does not implement the
+same-origin finance or IBKR API routes. For IBKR, also provide the explicitly
+allowed upstream URL with `--ibkr-upstream`.
+
 
 ## Command line
 

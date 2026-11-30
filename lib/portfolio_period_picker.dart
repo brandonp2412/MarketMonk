@@ -184,13 +184,18 @@ class _PortfolioPeriodPickerState extends State<PortfolioPeriodPicker>
                   letterSpacing: 0.9,
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               if (!loading)
-                Text(
-                  'FURTHEST · $oldestLabel',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    letterSpacing: 0.9,
+                Expanded(
+                  child: Text(
+                    'FURTHEST · $oldestLabel',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      letterSpacing: 0.9,
+                    ),
                   ),
                 ),
             ],

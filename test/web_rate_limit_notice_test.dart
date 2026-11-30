@@ -48,7 +48,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(
-      find.text('Web market data limit hit. Native apps have no web quota.'),
+      find.text('Market data rate limit reached'),
       findsOneWidget,
     );
     await tester.tap(find.text('Download native app'));
@@ -69,7 +69,8 @@ void main() {
     notice.report(WebMarketProblem.unavailable);
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(find.textContaining('possibly rate limited'), findsOneWidget);
+    expect(find.text('Market data unavailable'), findsOneWidget);
+    expect(find.text('Market data rate limit reached'), findsNothing);
     expect(find.text('Download native app'), findsOneWidget);
   });
 }

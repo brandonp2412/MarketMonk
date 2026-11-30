@@ -1,7 +1,47 @@
 part of '../settings_page.dart';
 
-extension _SettingsDataTransfer on _SettingsPageState {
-  Future<void> _importCsv(BuildContext context) async {
+abstract final class SettingsDataTransfer {
+  static Future<void> showImportPicker(BuildContext context) async {
+    Widget choices(BuildContext routeContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.storage_rounded),
+              title: Text(routeContext.l10n.text('Import database')),
+              onTap: () => Navigator.pop(routeContext, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.file_upload_outlined),
+              title: Text(routeContext.l10n.text('Import CSV')),
+              onTap: () => Navigator.pop(routeContext, false),
+            ),
+          ],
+        );
+
+    final database = isDesktopLayout(context)
+        ? await showDialog<bool>(
+            context: context,
+            builder: (routeContext) => AlertDialog(
+              title: Text(routeContext.l10n.text('Import')),
+              content: SizedBox(width: 320, child: choices(routeContext)),
+            ),
+          )
+        : await showModalBottomSheet<bool>(
+            context: context,
+            showDragHandle: true,
+            builder: (routeContext) => SafeArea(
+              child: choices(routeContext),
+            ),
+          );
+    if (database == null || !context.mounted) return;
+    if (database) {
+      await importDatabase(context);
+    } else {
+      await importCsv(context);
+    }
+  }
+
+  static Future<void> importCsv(BuildContext context) async {
     BrokerCsvParser? selectedParser;
     BrokerCsvParser currentSelection = supportedBrokers.first;
 
@@ -197,16 +237,45 @@ extension _SettingsDataTransfer on _SettingsPageState {
     );
   }
 
-  Future<void> _importDatabase(BuildContext context) async {
+  static Future<void> importDatabase(BuildContext context) async {
     final accounts = context.read<AccountManager>();
     final settingsState = context.read<SettingsState>();
     if (kIsWeb) {
-      final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['json', 'zip', 'sqlite'],
-      );
-      if (picked.isEmpty || !context.mounted) return;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final messenger = ScaffoldMessenger.of(context);
+      final progressLabel = context.l10n.text('Importing database…');
+      final successLabel = context.l10n.text('Full backup restored');
+      final failureLabel = context.l10n.text('Backup import failed');
+      DialogRoute<void>? progress;
       try {
+        final picked = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['json', 'zip', 'sqlite'],
+        );
+        if (picked.isEmpty || !context.mounted) return;
+        progress = DialogRoute<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              content: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  ),
+                  const SizedBox(width: 16),
+                  Flexible(child: Text(progressLabel)),
+                ],
+              ),
+            ),
+          ),
+        );
+        unawaited(navigator.push(progress));
+        await WidgetsBinding.instance.endOfFrame;
         final prefs = await SqliteSettings.getInstance();
         await prefs.flush();
         final bytes = await picked.single.readAsBytes();
@@ -221,25 +290,41 @@ extension _SettingsDataTransfer on _SettingsPageState {
         clearAllSyncCache();
       } catch (error, stackTrace) {
         talker.handle(error, stackTrace, 'Browser backup import failed');
-        if (context.mounted) {
-          toast(context, context.l10n.text('Backup import failed'));
+        if (messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(failureLabel)));
         }
         return;
+      } finally {
+        if (progress != null && progress.isActive && navigator.mounted) {
+          navigator.removeRoute(progress);
+        }
       }
-      if (!context.mounted) return;
-      toast(context, context.l10n.text('Full backup restored'));
+      if (!navigator.mounted) return;
       unawaited(
-        Navigator.of(context).pushAndRemoveUntil(
-          adaptivePageRoute(context, builder: (_) => const MyHomePage()),
+        navigator.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MyHomePage()),
           (_) => false,
         ),
       );
+      if (messenger.mounted) {
+        messenger.clearSnackBars();
+        messenger.showSnackBar(SnackBar(content: Text(successLabel)));
+      }
       return;
     }
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['zip', 'sqlite'],
-    );
+    final List<PlatformFile> result;
+    try {
+      result = await FilePicker.pickFiles(
+        type: Platform.isAndroid ? FileType.any : FileType.custom,
+        allowedExtensions: Platform.isAndroid ? null : const ['zip', 'sqlite'],
+      );
+    } catch (error, stackTrace) {
+      talker.handle(error, stackTrace, 'Backup file selection failed');
+      if (context.mounted) {
+        toast(context, context.l10n.text('Backup import failed'));
+      }
+      return;
+    }
     if (!context.mounted || result.isEmpty) return;
 
     final selectedPath = result.single.path;
@@ -258,7 +343,8 @@ extension _SettingsDataTransfer on _SettingsPageState {
         await validateMarketMonkSqliteFile(sourceFile);
         isFullBackup = await accounts.importSqliteDatabase(sourceFile);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      talker.handle(error, stackTrace, 'Backup import failed');
       if (context.mounted) {
         toast(context, context.l10n.text('Backup import failed'));
       }
@@ -284,9 +370,8 @@ extension _SettingsDataTransfer on _SettingsPageState {
     );
   }
 
-  Future<void> _exportBackup(BuildContext context) async {
+  static Future<void> exportBackup(BuildContext context) async {
     final accounts = context.read<AccountManager>();
-    if (!isDesktopLayout(context)) Navigator.pop(context);
     if (kIsWeb) {
       try {
         final settings = await SqliteSettings.getInstance();
@@ -305,11 +390,10 @@ extension _SettingsDataTransfer on _SettingsPageState {
       }
       return;
     }
-    final tempDirectory = await getTemporaryDirectory();
-    final workingDirectory = await tempDirectory.createTemp(
-      'market-monk-backup-',
-    );
+    Directory? workingDirectory;
     try {
+      final tempDirectory = await getTemporaryDirectory();
+      workingDirectory = await tempDirectory.createTemp('market-monk-backup-');
       final snapshot = await accounts.exportSqliteDatabase(workingDirectory);
       final result = await FilePicker.saveFile(
         fileName: sqliteBackupFileName,
@@ -320,12 +404,13 @@ extension _SettingsDataTransfer on _SettingsPageState {
       if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
         await snapshot.copy(result.toFilePath());
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      talker.handle(error, stackTrace, 'Backup export failed');
       if (context.mounted) {
         toast(context, context.l10n.text('Backup export failed'));
       }
     } finally {
-      if (await workingDirectory.exists()) {
+      if (workingDirectory != null) {
         await workingDirectory.delete(recursive: true);
       }
     }

@@ -1,0 +1,834 @@
+part of '../portfolio_page.dart';
+
+class _CombinedAccount {
+  final PortfolioHistory history;
+  final IbkrPerformanceSeries? performance;
+  final List<CombinedPoint> series;
+  final Map<DateTime, double> flows;
+  final PortfolioReturn? openReturn;
+  final Map<DateTime, double> displayRates;
+  final CashValuation manualCash;
+
+  const _CombinedAccount(
+    this.history,
+    this.performance,
+    this.series,
+    this.flows,
+    this.openReturn,
+    this.displayRates,
+    this.manualCash,
+  );
+}
+
+class _CombinedPortfolioView extends StatefulWidget {
+  final PortfolioPageState owner;
+
+  const _CombinedPortfolioView({required this.owner});
+
+  @override
+  State<_CombinedPortfolioView> createState() => _CombinedPortfolioViewState();
+}
+
+class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
+  String? _loadKey;
+  Future<List<_LoadedPortfolio>>? _current;
+  Future<List<_CombinedAccount>>? _history;
+  String? _selectedSymbol;
+  int _period = 0;
+
+  Future<_LoadedPortfolio> _loadCurrent(
+    String name,
+    IbkrAccountConfig config,
+  ) async {
+    final owner = widget.owner;
+    final trades = await profileDataRepository.readTradesForAccount(name);
+    if (!mounted) throw StateError('Portfolio closed');
+    final cash = await cashRepository.readAccount(name);
+    await Future.wait(
+      cash.map((holding) => ensureCashSpotRate(holding.currency)),
+    );
+    final current =
+        await owner._loadPortfolio(name, trades, config, refreshIfStale: true);
+    return _LoadedPortfolio(
+      positions: current.positions,
+      netLiquidation: current.netLiquidation,
+      netLiquidationUsd: current.netLiquidationUsd,
+      cashBalance: current.cashBalance,
+      cashUsd: current.cashUsd,
+      asOfDate: current.asOfDate,
+      manualCash: cash,
+    );
+  }
+
+  Future<_CombinedAccount> _loadHistory(
+    AccountManager accounts,
+    String name,
+    IbkrAccountConfig config,
+    _LoadedPortfolio portfolio,
+    String code,
+  ) async {
+    final owner = widget.owner;
+    final rateLoader = owner.widget._historyRateLoader;
+    await owner._loadIbkrCashOutPerformance(name, config);
+    final history = await loadPortfolioHistory(
+      accounts: accounts,
+      accountName: name,
+      positions: portfolio.positions,
+      database: marketDataDatabase,
+      tradeLoader: owner.widget._historyTradeLoader,
+      candleSync: owner.widget._historyCandleSync,
+      rateLoader: rateLoader,
+    ).catchError(
+      (Object _) => const PortfolioHistory(
+        trades: [],
+        candles: {},
+        rates: {},
+      ),
+    );
+    final performance =
+        config.enabled ? accounts.ibkrPerformanceCacheFor(name, '1Y') : null;
+    var series = <CombinedPoint>[];
+    var flows = <DateTime, double>{};
+    final dates = {
+      ...history.rates.keys,
+      if (performance?.startDate != null) performance!.startDate!,
+      ...?performance?.dates,
+    };
+    final displayRates = await loadTemporalRatesForDates(
+      dates,
+      code,
+      rateLoader: rateLoader,
+    );
+    if (performance != null) {
+      final dates = [
+        if (performance.startDate != null) performance.startDate!,
+        ...performance.dates,
+      ];
+      final rates = await loadTemporalRatesForDates(
+        dates,
+        performance.currency,
+        rateLoader: rateLoader,
+      );
+      try {
+        ({List<CombinedPoint> series, Map<DateTime, double> flows})? converted;
+        try {
+          converted = historicalAccountSeries(performance, rates);
+        } on StateError {
+          converted = null;
+        }
+        double display(double value, DateTime date) {
+          final rate = displayRates[temporalFxDay(date)];
+          if (rate == null)
+            throw StateError('Historical exchange rate is unavailable');
+          return value * rate;
+        }
+
+        series = [
+          for (final point in converted?.series ?? <CombinedPoint>[])
+            (
+              date: temporalFxDay(point.date),
+              value: display(point.value, point.date)
+            ),
+        ];
+        flows = {
+          for (final flow
+              in converted?.flows.entries ?? <MapEntry<DateTime, double>>[])
+            temporalFxDay(flow.key): display(flow.value, flow.key),
+        };
+      } catch (error) {
+        talker.warning('Combined history unavailable for $name: $error');
+      }
+    } else {
+      final ordered = history.rates.keys.toList()..sort();
+      for (final date in ordered) {
+        final items =
+            history.allocationAt(positions: portfolio.positions, date: date);
+        final rate = displayRates[temporalFxDay(date)];
+        if (items == null || rate == null) continue;
+        series.add(
+          (
+            date: temporalFxDay(date),
+            value: items.fold<double>(0, (sum, item) => sum + item.value) * rate
+          ),
+        );
+      }
+      for (final trade in history.trades) {
+        final rate = displayRates[temporalFxDay(trade.tradeDate)];
+        if (rate == null) {
+          series = [];
+          break;
+        }
+        final date = temporalFxDay(trade.tradeDate);
+        final value =
+            trade.quantity * tradeAmountUsd(trade, trade.price) * rate;
+        flows.update(date, (old) => old + value, ifAbsent: () => value);
+      }
+    }
+    final now = DateTime.now();
+    final cashDates = cashPortfolioDates(portfolio.manualCash, now)
+        .map(temporalFxDay)
+        .toSet();
+    final manualCash = await CashValuation.load(
+      portfolio.manualCash,
+      {...dates, ...cashDates},
+      rateLoader: rateLoader,
+      now: now,
+      extraCurrencies: portfolio.manualCash.isEmpty ? [] : [code],
+    );
+    if (portfolio.manualCash.isNotEmpty) {
+      final withCash = manualCash.valuesWithCash(
+        {for (final point in series) point.date: point.value},
+        {
+          ...cashDates,
+          temporalFxDay(now),
+          if (manualCash.inception case final date?) temporalFxDay(date),
+        },
+        cashOnly: !config.enabled &&
+            portfolio.positions.isEmpty &&
+            history.trades.isEmpty,
+        displayCurrency: code,
+      );
+      series = [
+        for (final entry in withCash.entries)
+          (date: entry.key, value: entry.value),
+      ];
+      for (final entry in manualCash.flowsUsd().entries) {
+        final date = temporalFxDay(entry.key);
+        final value = entry.value * (manualCash.rate(code, date) ?? double.nan);
+        flows.update(date, (sum) => sum + value, ifAbsent: () => value);
+      }
+    }
+    var gain = 0.0;
+    var basis = 0.0;
+    var complete = true;
+    for (final position in portfolio.positions) {
+      final value = temporalOpenHoldingReturn(
+        position: position,
+        trades:
+            history.trades.where((t) => t.symbol == position.symbol).toList(),
+        displayCurrency: code,
+        ratesByDate: displayRates,
+      );
+      if (value == null) {
+        complete = false;
+        break;
+      }
+      gain += value.gain;
+      basis += value.basis;
+    }
+    if (performance != null && portfolio.netLiquidation != null) {
+      try {
+        final pnl =
+            calculateIbkrCashOutPnl(performance, portfolio.netLiquidation!);
+        final nativeRate = requireUsdRate(performance.currency);
+        gain = pnl.profitLoss / nativeRate;
+        basis = pnl.netContributions / nativeRate;
+        complete = basis >= 0 && basis.isFinite && gain.isFinite;
+      } on StateError {
+        // The broker may supply only a partial performance range.
+      }
+    }
+    final cashReturn = portfolio.manualCash.isEmpty
+        ? const PortfolioPeriodPerformance(0, 0)
+        : manualCash.performanceAt(now, code);
+    return _CombinedAccount(
+      history,
+      performance,
+      series,
+      flows,
+      complete && cashReturn != null
+          ? PortfolioReturn(
+              gain + cashReturn.gain / requireUsdRate(code),
+              basis + cashReturn.basis / requireUsdRate(code),
+            )
+          : null,
+      displayRates,
+      manualCash,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = context.watch<AccountManager>();
+    final settings = context.watch<SettingsState>();
+    final names = accounts.visibleAccounts;
+    final key =
+        '${names.map((name) => '$name:${accounts.ibkrConfigFor(name).hashCode}').join('|')}:${accounts.ibkrRefreshVersion}:${settings.tradesVersion}:${settings.displayCurrency}';
+    if (_loadKey != key) {
+      _loadKey = key;
+      final configs = names.map(accounts.ibkrConfigFor).toList();
+      final current = Future.wait(
+        [
+          for (var i = 0; i < names.length; i++)
+            _loadCurrent(names[i], configs[i]),
+        ],
+        eagerError: true,
+      );
+      _current = current;
+      final code = settings.displayCurrency;
+      _history = current.then((portfolios) async {
+        if (!mounted || _loadKey != key) return <_CombinedAccount>[];
+        return Future.wait([
+          for (var i = 0; i < names.length; i++)
+            _loadHistory(accounts, names[i], configs[i], portfolios[i], code),
+        ]);
+      });
+    }
+    return FutureBuilder<List<_CombinedAccount>>(
+      future: _history,
+      builder: (context, historySnapshot) =>
+          FutureBuilder<List<_LoadedPortfolio>>(
+        future: _current,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done ||
+              snapshot.hasError ||
+              snapshot.data!.isEmpty) {
+            return _UnavailablePortfolio(
+              profile: 'Combined',
+              onRefresh: _refresh,
+              child: Center(
+                child: snapshot.connectionState != ConnectionState.done
+                    ? const CircularProgressIndicator()
+                    : Text(
+                        snapshot.hasError
+                            ? 'Couldn’t load portfolio'
+                            : 'No visible accounts',
+                      ),
+              ),
+            );
+          }
+          final portfolios = snapshot.data!;
+          final data = historySnapshot.connectionState == ConnectionState.done
+              ? historySnapshot.data ?? <_CombinedAccount>[]
+              : <_CombinedAccount>[];
+          final historyPending =
+              historySnapshot.connectionState != ConnectionState.done;
+          final book = HistoricalValuationBook.loaded;
+          final code = settings.displayCurrency;
+          final recorded = book != null &&
+                  (code == 'USD' || code == 'NZD') &&
+                  names.length == book.accountCount &&
+                  names.every(
+                    (name) =>
+                        book.accountFor(accounts.profileIdForAccount(name)) !=
+                        null,
+                  )
+              ? book.combined
+              : const <HistoricalValuation>[];
+          final combined = recorded.isNotEmpty
+              ? recorded
+                  .map(
+                    (p) => (date: temporalFxDay(p.date), value: p.value(code)),
+                  )
+                  .toList()
+              : combinePortfolioSeries(data.map((a) => a.series));
+          final periods = portfolioFortnightlyPeriods(
+            DateTime.now(),
+            combined.firstOrNull?.date,
+          );
+          final period = periods.contains(_period) ? _period : 0;
+          final cutoff = portfolioReturnCutoff(period, DateTime.now());
+          final allocations = <String, PortfolioAllocation>{};
+          double? total = 0;
+          double? cash = 0;
+          double? gain = 0;
+          double? basis = 0;
+          var completeAllocations = true;
+          final spot = requireUsdRate(settings.displayCurrency);
+          for (var i = 0; i < portfolios.length; i++) {
+            final portfolio = portfolios[i];
+            final account = data.isEmpty ? null : data[i];
+            final dateForCash = cutoff ?? DateTime.now();
+            final manualCash = account?.manualCash ??
+                CashValuation(portfolio.manualCash, const {}, dateForCash);
+            final manualUsd = manualCash.valueUsd(dateForCash);
+            final manualRate = portfolio.manualCash.isEmpty
+                ? spot
+                : manualCash.rate(settings.displayCurrency, dateForCash);
+            if (manualUsd == null || manualRate == null) {
+              completeAllocations = false;
+            } else {
+              for (final item in manualCash.allocationAt(dateForCash)) {
+                allocations[item.symbol] = PortfolioAllocation(
+                  item.symbol,
+                  item.name,
+                  item.value * manualRate / spot,
+                  isCash: true,
+                );
+              }
+            }
+            final cashUsd = portfolio.cashUsd ??
+                ibkrCashValueUsd(
+                  cashBalance: portfolio.cashBalance,
+                  netLiquidation: portfolio.netLiquidation,
+                  netLiquidationUsd: portfolio.netLiquidationUsd,
+                );
+            final items = cutoff != null && account == null
+                ? null
+                : cutoff == null
+                    ? portfolioAllocationAt(
+                        positions: portfolio.positions,
+                        cashValueUsd: cashUsd,
+                        trades: const [],
+                        candles: const {},
+                        date: null,
+                      )
+                    : account!.performance != null &&
+                            portfolioInception(account.performance) != null &&
+                            temporalFxDay(cutoff).isBefore(
+                              temporalFxDay(
+                                portfolioInception(account.performance)!,
+                              ),
+                            )
+                        ? <PortfolioAllocation>[]
+                        : account.history.allocationAt(
+                            positions: portfolio.positions,
+                            date: cutoff,
+                            performance: account.performance,
+                            currentCashUsd: cashUsd,
+                          );
+            if (cutoff == null &&
+                items != null &&
+                cashUsd != null &&
+                cashUsd < 0 &&
+                !items.any((item) => item.isCash)) {
+              items.add(
+                PortfolioAllocation('CASH', 'Cash', cashUsd, isCash: true),
+              );
+            }
+            if (items == null) {
+              total = null;
+              completeAllocations = false;
+            } else {
+              final index = cutoff == null || account?.performance == null
+                  ? null
+                  : accountNetAssetValueIndexAt(account!.performance!, cutoff);
+              final date =
+                  index == null ? cutoff : account!.performance!.dates[index];
+              final rate = date == null
+                  ? spot
+                  : account?.displayRates[temporalFxDay(date)];
+              if (rate == null && items.isNotEmpty) completeAllocations = false;
+              for (final item in items) {
+                if (rate == null) continue;
+                final value = item.value * rate / spot;
+                final previous = allocations[item.symbol];
+                allocations[item.symbol] = PortfolioAllocation(
+                  item.symbol,
+                  item.name,
+                  value + (previous?.value ?? 0),
+                  isCash: item.isCash,
+                );
+              }
+            }
+            if (cutoff == null) {
+              final nav = portfolio.netLiquidationUsd ??
+                  (portfolio.netLiquidation == null
+                      ? null
+                      : portfolio.netLiquidation!.value /
+                          requireUsdRate(portfolio.netLiquidation!.currency));
+              final holdings = portfolio.positions
+                  .fold<double>(0, (sum, p) => sum + p.currentValue);
+              if ((portfolio.netLiquidation != null && nav == null) ||
+                  manualUsd == null) {
+                total = null;
+              } else if (total != null) {
+                total += (nav ?? holdings + (cashUsd ?? 0)) + manualUsd;
+              }
+              if ((portfolio.cashBalance != null && cashUsd == null) ||
+                  manualUsd == null) {
+                cash = null;
+              } else if (cash != null) {
+                cash += (cashUsd ?? 0) + manualUsd;
+              }
+              final value = account?.openReturn;
+              if (value == null) {
+                gain = null;
+                basis = null;
+              } else {
+                gain = gain == null ? null : gain + value.gain;
+                basis = basis == null ? null : basis + value.basis;
+              }
+            }
+          }
+          if (recorded.isNotEmpty && cutoff == null && total != null) {
+            final recordedPerformance =
+                historicalPerformance(recorded, code, spot);
+            final last = recorded.last;
+            // Extend the audited result only with source-backed subsequent cash flows.
+            final nextFlows = <DateTime, double>{};
+            var verified = true;
+            for (var i = 0; i < names.length; i++) {
+              final profile =
+                  book!.accountFor(accounts.profileIdForAccount(names[i]))!;
+              if (profile.closed) continue;
+              final account = data.isEmpty ? null : data[i];
+              if (account == null) {
+                verified = false;
+                break;
+              }
+              if (accounts.ibkrConfigFor(names[i]).enabled &&
+                  account.performance == null) {
+                verified = false;
+                break;
+              }
+              if (!accounts.ibkrConfigFor(names[i]).enabled &&
+                  account.history.trades.any(
+                    (t) => temporalFxDay(t.tradeDate)
+                        .isAfter(temporalFxDay(last.date)),
+                  )) {
+                verified = false;
+                break;
+              }
+              for (final entry in account.flows.entries) {
+                final day = temporalFxDay(entry.key);
+                if (day.isAfter(temporalFxDay(last.date))) {
+                  nextFlows.update(
+                    day,
+                    (v) => v + entry.value / spot,
+                    ifAbsent: () => entry.value / spot,
+                  );
+                }
+              }
+            }
+            if (recordedPerformance != null &&
+                verified &&
+                nextFlows.values.every((v) => v.isFinite)) {
+              final flow =
+                  nextFlows.values.fold<double>(0, (sum, v) => sum + v);
+              gain = recordedPerformance.gain +
+                  total -
+                  last.value(code) / spot -
+                  flow;
+              basis = recordedPerformance.basis +
+                  nextFlows.values
+                      .where((v) => v > 0)
+                      .fold<double>(0, (sum, v) => sum + v);
+            }
+          }
+          if (cutoff != null) {
+            final historical = [
+              for (final p in combined)
+                if (!p.date.isAfter(temporalFxDay(cutoff))) p,
+            ];
+            final rate = requireUsdRate(settings.displayCurrency);
+            total = !completeAllocations
+                ? null
+                : allocations.values
+                    .fold<double>(0, (sum, item) => sum + item.value);
+            cash = completeAllocations
+                ? allocations.values
+                    .where((item) => item.isCash)
+                    .fold<double>(0, (sum, item) => sum + item.value)
+                : null;
+            final recent = historical.isNotEmpty &&
+                cutoff.difference(historical.last.date).inDays <= 7;
+            final performance =
+                !recent || InvestmentAccounting.combinedAccountingIncomplete
+                    ? null
+                    : combinedPeriodPerformance(
+                        historical,
+                        combinePortfolioFlows(data.map((a) => a.flows)),
+                      );
+            final audited = recorded.isEmpty
+                ? null
+                : historicalPerformance(recorded, code, rate, end: cutoff);
+            if (audited != null && recent) {
+              total = historical.last.value / rate;
+            }
+            gain = audited?.gain ??
+                (performance == null ? null : performance.gain / rate);
+            basis = audited?.basis ??
+                (performance == null ? null : performance.basis / rate);
+          }
+          final rows = (completeAllocations
+                  ? allocations.values
+                  : <PortfolioAllocation>[])
+              .toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          return Scaffold(
+            body: _buildPortfolio(
+              rows: rows,
+              periods: periods,
+              period: period,
+              cutoff: cutoff,
+              historyPending: historyPending,
+              accountCount: names.length,
+              total: total,
+              cash: cash,
+              gain: gain,
+              gainPct: gain != null && basis != null && basis > 0
+                  ? gain / basis * 100
+                  : double.nan,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _loadKey = null);
+    await WidgetsBinding.instance.endOfFrame;
+    try {
+      await _current;
+    } catch (_) {}
+  }
+
+  Widget _refreshButton() => IconButton(
+        tooltip: context.l10n.text('Refresh'),
+        onPressed: () => setState(() => _loadKey = null),
+        icon: const Icon(Icons.refresh_rounded),
+      );
+
+  Widget _buildPortfolio({
+    required List<PortfolioAllocation> rows,
+    required List<int> periods,
+    required int period,
+    required DateTime? cutoff,
+    required bool historyPending,
+    required int accountCount,
+    required double? total,
+    required double? cash,
+    required double? gain,
+    required double gainPct,
+  }) {
+    final desktop = isDesktopLayout(context);
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final label =
+        cutoff == null ? 'Total value' : DateFormat.yMMMd().format(cutoff);
+    final displayTotal = total == null ? 'Unavailable' : fmtCurrency(total);
+    final subtitle = '$accountCount accounts · Read only';
+    final cashLabel =
+        'Cash: ${cash == null ? 'Unavailable' : fmtCurrency(cash)}';
+    final picker = PortfolioPeriodPicker(
+      loading: historyPending,
+      labels: [
+        for (final value in periods)
+          switch (value) {
+            0 => 'Now',
+            -1 => 'Inception',
+            _ => '${(-value - 1) * 2}W',
+          },
+      ],
+      dates: [for (final value in periods) portfolioReturnCutoff(value, now)],
+      value: periods.indexOf(period),
+      onChanged: (index) => setState(() {
+        _period = periods[index];
+        _selectedSymbol = null;
+      }),
+    );
+    final colors = widget.owner._buildColors(context, [
+      for (final row in rows) row.symbol,
+    ]);
+    final selected = rows.indexWhere((row) => row.symbol == _selectedSymbol);
+    void select(int? index) => setState(() {
+          _selectedSymbol = index == null ? null : rows[index].symbol;
+        });
+    final chart = rows.isEmpty
+        ? (total != null && total > 0 || historyPending
+            ? const SizedBox.shrink()
+            : const Center(child: Text('No holdings on this date')))
+        : MarketDonutChart(
+            slices: [
+              for (var i = 0; i < rows.length; i++)
+                MarketDonutSlice(
+                  value: rows[i].value,
+                  color: colors[i],
+                  label: rows[i].symbol.startsWith('cash:')
+                      ? rows[i].name
+                      : rows[i].symbol,
+                ),
+            ],
+            selectedIndex: selected < 0 ? null : selected,
+            onSelectionChanged: select,
+            centerSpaceRadius: 55,
+            radius: 60,
+            selectedRadius: 75,
+          );
+    final allocation = rows.fold<double>(0, (sum, row) => sum + row.value);
+    Widget holding(BuildContext context, int index) {
+      final row = rows[index];
+      final pct = allocation > 0 ? row.value / allocation * 100 : 0.0;
+      void toggle() => select(selected == index ? null : index);
+      return KeyedSubtree(
+        key: ValueKey('combined-holding-${row.symbol}'),
+        child: desktop
+            ? _DesktopAllocationRow(
+                color: colors[index],
+                symbol: row.symbol,
+                name: row.name,
+                value: row.value,
+                allocationPct: pct,
+                selected: selected == index,
+                onTap: toggle,
+              )
+            : _LegendTile(
+                color: colors[index],
+                symbol: row.symbol,
+                name: row.name,
+                value: row.value,
+                allocationPct: pct,
+                changePct: double.nan,
+                changeGain: double.nan,
+                isHighlighted: selected == index,
+                onTap: toggle,
+              ),
+      );
+    }
+
+    if (desktop) {
+      return ListView(
+        padding: desktopPagePadding,
+        children: [
+          DesktopPageHeader(
+            title: 'Combined · ${context.l10n.text('Portfolio')}',
+            subtitle: subtitle,
+            leading: const ProfilePicker(allowCombined: true),
+            actions: [_refreshButton(), const CurrencyButtons()],
+          ),
+          const SizedBox(height: 20),
+          picker,
+          const SizedBox(height: 12),
+          desktopMetricGrid(
+            minCardWidth: 270,
+            cards: [
+              _DesktopPortfolioMetric(
+                label: label,
+                value: displayTotal,
+                valueKey: const Key('combined-total-value'),
+                icon: Icons.account_balance_wallet_outlined,
+              ),
+              _DesktopPortfolioMetric(
+                label: context.l10n.text('Stock value'),
+                value: fmtCurrency(
+                  rows.where((row) => !row.isCash).fold<double>(
+                        0,
+                        (sum, row) => sum + row.value,
+                      ),
+                ),
+                detail: cashLabel,
+                detailKey: const Key('combined-cash-value'),
+                icon: Icons.show_chart_rounded,
+              ),
+              _DesktopPortfolioMetric(
+                label: context.l10n
+                    .text(cutoff == null ? 'Unrealized P/L' : 'Total P/L'),
+                value: historyPending
+                    ? '—'
+                    : gain == null
+                        ? 'Unavailable'
+                        : fmtCurrency(gain),
+                detail:
+                    gainPct.isFinite ? '${gainPct.toStringAsFixed(2)}%' : null,
+                valueColor: gain == null
+                    ? null
+                    : gain >= 0
+                        ? Colors.green
+                        : Colors.redAccent,
+                icon: Icons.trending_up_rounded,
+              ),
+              _DesktopPortfolioMetric(
+                label: context.l10n.text('Positions'),
+                value: rows.where((row) => !row.isCash).length.toString(),
+                icon: Icons.view_list_outlined,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.text('Allocation'),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  Row(
+                    children: [
+                      Expanded(child: SizedBox(height: 260, child: chart)),
+                      Expanded(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: rows.length,
+                          itemBuilder: holding,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: bottomNavScrollClearance),
+        ],
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: _SummaryCard(
+                displayTotal: displayTotal,
+                totalLabel: label,
+                totalGain: gain ?? double.nan,
+                totalGainPct: gainPct,
+                historyPending: historyPending,
+                valueKey: const Key('combined-total-value'),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(36, 8, 36, 0),
+              child: Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(subtitle),
+                  Text(cashLabel, key: const Key('combined-cash-value')),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(36, 12, 36, 8),
+              child: picker,
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _PieHeaderDelegate(
+              height: 260,
+              backgroundColor: theme.scaffoldBackgroundColor,
+              child: chart,
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: holding,
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: bottomNavScrollClearance),
+          ),
+        ],
+      ),
+    );
+  }
+}

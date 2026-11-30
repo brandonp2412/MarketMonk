@@ -179,8 +179,7 @@ extension _ChartStockView on ChartsPageState {
         height: height,
         child: const Center(
           child: Text(
-            'Historical candle quotation units are unverified following a '
-            'currency change. Refresh or reconcile the history before charting.',
+            'Refresh historical prices',
           ),
         ),
       );
@@ -194,8 +193,7 @@ extension _ChartStockView on ChartsPageState {
         height: height,
         child: const Center(
           child: Text(
-            'Historical prices use different currencies; verify the source '
-            'before displaying a combined chart.',
+            'Mixed quote currencies',
           ),
         ),
       );

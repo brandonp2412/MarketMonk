@@ -47,6 +47,58 @@ class PortfolioHistory {
     required this.rates,
   });
 
+  Map<String, double>? rateAt(DateTime? date) {
+    if (date == null) return null;
+    return rates[date] ??
+        rates[DateTime(date.year, date.month, date.day)] ??
+        rates[temporalFxDay(date)];
+  }
+
+  /// Unrealised gain at the selected date, not today's gain.
+  PortfolioReturn? holdingsReturnAt(
+    List<PortfolioAllocation> allocation,
+    DateTime date,
+    String code,
+    double spot,
+  ) {
+    final cutoff = temporalFxDay(date);
+    final rate = code == 'USD' ? 1.0 : rateAt(date)?[code];
+    if (rate == null || spot <= 0 || !spot.isFinite) return null;
+    var basis = 0.0;
+    var value = 0.0;
+    for (final item in allocation.where((item) => !item.isCash)) {
+      final ordered = trades
+          .where(
+            (t) =>
+                t.symbol == item.symbol &&
+                !temporalFxDay(t.tradeDate).isAfter(cutoff),
+          )
+          .toList()
+        ..sort((a, b) {
+          final order = a.tradeDate.compareTo(b.tradeDate);
+          return order == 0 ? a.id.compareTo(b.id) : order;
+        });
+      var shares = 0.0;
+      var cost = 0.0;
+      for (final trade in ordered) {
+        if (trade.quantity > 0) {
+          final price = verifiedTradeAmountUsd(trade, trade.price);
+          final fx = code == 'USD' ? 1.0 : rateAt(trade.tradeDate)?[code];
+          if (price == null || fx == null) return null;
+          cost += trade.quantity * price * fx;
+        } else if (trade.quantity < 0) {
+          if (shares <= 0 || shares + trade.quantity < -1e-6) return null;
+          cost *= (shares + trade.quantity).clamp(0, shares) / shares;
+        }
+        shares += trade.quantity;
+      }
+      if (shares <= 0 || cost <= 0) return null;
+      basis += cost;
+      value += item.value * rate;
+    }
+    return PortfolioReturn((value - basis) / spot, basis / spot);
+  }
+
   List<PortfolioAllocation>? allocationAt({
     required List<Position> positions,
     required DateTime? date,
@@ -58,7 +110,7 @@ class PortfolioHistory {
         : accountNetAssetValueIndexAt(performance, date);
     if (date != null && performance != null && index == null) return null;
     final valuationDate = index == null ? date : performance!.dates[index];
-    final dayRates = rates[valuationDate];
+    final dayRates = rateAt(valuationDate);
     final nav = index == null ? null : performance!.nav[index];
     final navRate = performance == null
         ? null
@@ -213,6 +265,13 @@ Future<PortfolioHistory> loadPortfolioHistory({
             case final index?)
           performance.dates[index],
   };
+  if (performance == null && starts.isNotEmpty) {
+    final inception = starts.reduce((a, b) => a.isBefore(b) ? a : b);
+    for (final period
+        in portfolioFortnightlyPeriods(today, inception).skip(1)) {
+      dates.add(portfolioReturnCutoff(period, today)!);
+    }
+  }
   final sharesByDate = {
     for (final date in dates)
       date: portfolioSharesAt(positions: positions, trades: trades, date: date),

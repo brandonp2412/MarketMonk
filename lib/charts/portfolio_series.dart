@@ -98,7 +98,8 @@ extension _ChartPortfolioSeries on ChartsPageState {
       _portfolioSeriesByAccount = Map.of(cached.series);
       _portfolioDailyPreviewAccounts.clear();
       _portfolioReturnSeriesByAccount.clear();
-      _portfolioCashFlowsByAccount.clear();
+      _portfolioCashFlowsByAccount = Map.of(cached.flows);
+      _manualChartCashBalances = Map.of(cached.cashBalances);
       _portfolioError = cached.error;
       _portfolioLoading = false;
     });
@@ -191,7 +192,16 @@ extension _ChartPortfolioSeries on ChartsPageState {
     final newReturns = <String, List<_DateValue>>{};
     final newFlows = <String, Map<DateTime, double>>{};
     final loadedAccounts = <String, _LoadedChartPortfolio>{};
+    final historicalSummaries = <String,
+        ({
+      bool noOpenPositions,
+      String? currency,
+      double amount,
+      bool realized
+    })>{};
+
     String? firstError;
+    final cashBalances = <String, double?>{};
 
     Future<void> loadAccount(String accountName) async {
       if (!mounted ||
@@ -214,6 +224,31 @@ extension _ChartPortfolioSeries on ChartsPageState {
           return;
         }
         loadedAccounts[accountName] = loaded;
+        if (!ibkrConfig.enabled && InvestmentAccounting.hasImportedLedger) {
+          final trades =
+              await profileDataRepository.readTradesForAccount(accountName);
+          if (!isCurrent()) return;
+          if (trades.isNotEmpty && loaded.positions.isEmpty) {
+            final realized = trades.where((t) => t.realizedPL != 0).toList();
+            final sales =
+                trades.where((t) => t.quantity < 0 && t.price > 0).toList();
+            final useRealized = realized.isNotEmpty;
+            final rows = useRealized ? realized : sales;
+            final currencies = rows.map((t) => t.rawCurrency).toSet();
+            final sourceCurrency =
+                currencies.length == 1 ? currencies.single : null;
+            historicalSummaries[accountName] = (
+              noOpenPositions: true,
+              currency: sourceCurrency,
+              amount: rows.fold<double>(
+                0,
+                (sum, t) =>
+                    sum + (useRealized ? t.realizedPL : -t.quantity * t.price),
+              ),
+              realized: useRealized,
+            );
+          }
+        }
         if (_usesIntraday) {
           if (fiveDayPreview && !dailyFallbacks.containsKey(accountName)) {
             try {
@@ -285,6 +320,9 @@ extension _ChartPortfolioSeries on ChartsPageState {
           loaded.positions,
         );
         newSeries[accountName] = fallback.series;
+        newFlows[accountName] = combinedHoldingFlows(
+          await profileDataRepository.readTradesForAccount(accountName),
+        );
       } catch (error) {
         newSeries[accountName] ??= [];
         firstError ??= error.toString();
@@ -292,7 +330,77 @@ extension _ChartPortfolioSeries on ChartsPageState {
     }
 
     // Independent account loads should not be serialized behind a slow broker.
-    await Future.wait(accounts.map(loadAccount));
+    await Future.wait(
+      accounts.map((name) async {
+        await loadAccount(name);
+        if (!isCurrent()) return;
+        try {
+          final holdings = await cashRepository.readAccount(name);
+          if (holdings.isEmpty || !isCurrent()) return;
+          final intraday = _usesIntraday;
+          final now = DateTime.now();
+          final start = intraday
+              ? DateTime(now.year, now.month, now.day - days + 1)
+              : _customChartRange?.$1 ?? _requiredCandleStart();
+          final today = cashDate(cashDay(now));
+          final loaded = loadedAccounts[name];
+          final broker = accountManager.ibkrConfigFor(name).enabled;
+          final series = newSeries[name]!.isEmpty
+              ? dailyFallbacks[name] ?? const <_DateValue>[]
+              : newSeries[name]!;
+          final cashOnly = !broker && loaded?.positions.isEmpty == true;
+          final trades = broker
+              ? const <Trade>[]
+              : await profileDataRepository.readTradesForAccount(name);
+          final base = {for (final point in series) point.date: point.value};
+          final current = loaded?.currentValueUsd;
+          if (!intraday && current != null && current.isFinite)
+            base[today] = current;
+          final dates = {
+            ...base.keys,
+            today,
+            cashDate(cashDay(start)),
+            if (cashOnly && intraday) now,
+            for (final holding in holdings)
+              for (final entry in holding.adjustments)
+                if (entry.day >= cashDay(start)) cashDate(entry.day),
+            if (cashOnly && !intraday)
+              for (var day = today;
+                  !day.isBefore(start);
+                  day = DateTime(day.year, day.month, day.day - 7))
+                day,
+          };
+          final valuation = await CashValuation.load(
+            holdings,
+            dates,
+            now: now,
+          );
+          if (!isCurrent()) return;
+          cashBalances[name] = valuation.valueUsd(now);
+          final existingFlows = broker
+              ? newFlows[name] ?? const <DateTime, double>{}
+              : combinedHoldingFlows(trades);
+          newFlows[name] = combinePortfolioFlows([
+            existingFlows,
+            valuation.flowsUsd(),
+          ]);
+          newReturns.remove(name);
+          final values = valuation.valuesWithCash(
+            base,
+            dates,
+            cashOnly: cashOnly && trades.isEmpty,
+          );
+          newSeries[name] = [
+            for (final entry in values.entries)
+              _DateValue(entry.key, entry.value),
+          ];
+          dailyFallbacks.remove(name);
+        } catch (error, stack) {
+          talker.handle(error, stack, 'Failed to load manual cash history');
+          firstError ??= error.toString();
+        }
+      }),
+    );
 
     if (!mounted ||
         !widget.isActive ||
@@ -311,8 +419,10 @@ extension _ChartPortfolioSeries on ChartsPageState {
         }
       }
       _portfolioSeriesByAccount = newSeries;
+      _historicalAccountSummaries = historicalSummaries;
       _portfolioReturnSeriesByAccount = newReturns;
       _portfolioCashFlowsByAccount = newFlows;
+      _manualChartCashBalances = cashBalances;
       _portfolioError = firstError;
       _portfolioLoading = false;
       // Rendering official history must not wait for provisional quote sync.
@@ -327,6 +437,8 @@ extension _ChartPortfolioSeries on ChartsPageState {
         _intradayPortfolioCache[rangeCacheKey] = _CachedIntradayPortfolio(
           Map.of(newSeries),
           firstError,
+          Map.of(newFlows),
+          Map.of(cashBalances),
         );
       }
     });
@@ -406,6 +518,7 @@ extension _ChartPortfolioSeries on ChartsPageState {
         widget.isActive &&
         generation == _portfolioLoadGeneration &&
         !_usesIntraday;
+    if (_manualChartCashBalances.containsKey(name)) return;
     final existing = _portfolioSeriesByAccount[name];
     if (existing == null || existing.isEmpty || loaded.positions.isEmpty)
       return;
@@ -686,10 +799,6 @@ extension _ChartPortfolioSeries on ChartsPageState {
     List<Position> positions, {
     double? currentPortfolioValueUsd,
   }) async {
-    if (positions.isEmpty) {
-      return (series: const <_DateValue>[], currentHoldingsReplay: false);
-    }
-
     final now = DateTime.now();
     final after = days > 0
         ? DateTime(now.year, now.month, now.day - days - 4)
@@ -697,6 +806,9 @@ extension _ChartPortfolioSeries on ChartsPageState {
     final trades = await profileDataRepository.readTradesForAccount(
       accountName,
     );
+    if (positions.isEmpty && trades.isEmpty) {
+      return (series: const <_DateValue>[], currentHoldingsReplay: false);
+    }
     final currentHoldingsReplay = trades.isEmpty;
     final currentHoldingsValueUsd = positions.fold<double>(
       0,
@@ -728,16 +840,29 @@ extension _ChartPortfolioSeries on ChartsPageState {
                   ),
             ]))
           .get();
+      final rateTables = <String, Map<DateTime, double>>{};
+      for (final code in rows
+          .map(
+            (c) => normalizedQuoteCurrency(
+              c.rawCurrency ?? symbolCurrency(symbol),
+            ),
+          )
+          .toSet()) {
+        rateTables[code] =
+            await loadTemporalRatesForDates(rows.map((c) => c.date), code);
+      }
       pricesBySymbol[symbol] = {
         for (final candle in rows)
-          DateTime(candle.date.year, candle.date.month, candle.date.day):
-              candle.close /
-                  candleCentDivisor(candle) /
-                  requireUsdRate(
-                    normalizedQuoteCurrency(
+          if (rateTables[normalizedQuoteCurrency(
+                candle.rawCurrency ?? symbolCurrency(symbol),
+              )]?[temporalFxDay(candle.date)] !=
+              null)
+            DateTime(candle.date.year, candle.date.month, candle.date.day):
+                candle.close /
+                    candleCentDivisor(candle) /
+                    rateTables[normalizedQuoteCurrency(
                       candle.rawCurrency ?? symbolCurrency(symbol),
-                    ),
-                  ),
+                    )]![temporalFxDay(candle.date)]!,
       };
     }
 
@@ -786,13 +911,14 @@ extension _ChartPortfolioSeries on ChartsPageState {
         }
         total += entry.value * price;
       }
-      if (hasHoldings && complete) {
+      if ((hasHoldings || tradeIndex > 0) && complete) {
         valueByDate[date] = total + replayResidualUsd;
       }
     }
 
     final currentValueUsd = currentPortfolioValueUsd ?? currentHoldingsValueUsd;
-    if (currentValueUsd.isFinite && currentValueUsd > 0) {
+    if (currentValueUsd.isFinite &&
+        (currentValueUsd > 0 || (trades.isNotEmpty && currentValueUsd == 0))) {
       valueByDate[DateTime(now.year, now.month, now.day)] = currentValueUsd;
     }
 

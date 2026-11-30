@@ -1,3 +1,4 @@
+import 'package:market_monk/manual_cash.dart';
 import 'dart:async';
 import 'dart:math' show max, min;
 import 'dart:math';
@@ -16,6 +17,8 @@ import 'package:market_monk/chart_colors.dart';
 import 'package:market_monk/charts/chart_widgets.dart';
 import 'package:market_monk/crypto_market_data.dart';
 import 'package:market_monk/currency_buttons.dart';
+import 'package:market_monk/combined_portfolio.dart';
+import 'package:market_monk/temporal_currency_returns.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/desktop_context_menu.dart';
 import 'package:market_monk/edit_ticker_page.dart';
@@ -23,6 +26,8 @@ import 'package:market_monk/empty_state.dart';
 import 'package:market_monk/exchange_rate_service.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/ibkr_cash.dart';
+import 'package:market_monk/investment_accounting.dart';
+import 'package:market_monk/historical_valuations.dart';
 import 'package:market_monk/intraday_market_data.dart';
 import 'package:market_monk/intraday_portfolio.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
@@ -35,6 +40,7 @@ import 'package:market_monk/portfolio_period_performance.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/provisional_portfolio.dart';
 import 'package:market_monk/settings_state.dart';
+import 'package:market_monk/settings_page.dart' show SettingsDataTransfer;
 import 'package:market_monk/sqlite_settings.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:market_monk/ticker_search_loading.dart';
@@ -45,6 +51,7 @@ import 'package:provider/provider.dart';
 part 'charts/favorite_loading.dart';
 part 'charts/favorite_widgets.dart';
 part 'charts/portfolio_chart.dart';
+part 'charts/historical_account_chart.dart';
 part 'charts/portfolio_loading.dart';
 part 'charts/portfolio_series.dart';
 part 'charts/search_widgets.dart';
@@ -73,13 +80,21 @@ class _LoadedChartPortfolio {
 class _CachedIntradayPortfolio {
   final Map<String, List<_DateValue>> series;
   final String? error;
-  const _CachedIntradayPortfolio(this.series, this.error);
+  final Map<String, Map<DateTime, double>> flows;
+  final Map<String, double?> cashBalances;
+  const _CachedIntradayPortfolio(
+    this.series,
+    this.error,
+    this.flows,
+    this.cashBalances,
+  );
 }
 
 class _CachedChartPeriod {
   final Map<String, List<_DateValue>> series;
   final Map<String, List<_DateValue>> returns;
   final Map<String, Map<DateTime, double>> flows;
+  final Map<String, double?> cashBalances;
   final Map<String, IntradaySeries> favorites;
   final Map<String, String> favoriteErrors;
   final Set<String> dailyPreviews;
@@ -91,6 +106,7 @@ class _CachedChartPeriod {
     required this.series,
     required this.returns,
     required this.flows,
+    required this.cashBalances,
     required this.favorites,
     required this.favoriteErrors,
     required this.dailyPreviews,
@@ -138,6 +154,23 @@ class ChartsPage extends StatefulWidget {
 class ChartsPageState extends State<ChartsPage>
     with AutomaticKeepAliveClientMixin {
   void _updateState(VoidCallback update) => setState(update);
+
+  bool _showCombined = false;
+  String? _accountingValueAccount;
+  Map<
+      String,
+      ({
+        bool noOpenPositions,
+        String? currency,
+        double amount,
+        bool realized
+      })> _historicalAccountSummaries = {};
+
+  String? _combinedFxKey;
+  bool _combinedFxPending = false;
+  Map<DateTime, double> _combinedFxRates = {};
+  Map<String, Map<DateTime, double>> _combinedLocalFlows = {};
+  final _historicalChartRates = <String, Map<DateTime, double>>{};
 
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -214,6 +247,7 @@ class ChartsPageState extends State<ChartsPage>
   Map<String, List<_DateValue>> _portfolioSeriesByAccount = {};
   Map<String, List<_DateValue>> _portfolioReturnSeriesByAccount = {};
   Map<String, Map<DateTime, double>> _portfolioCashFlowsByAccount = {};
+  Map<String, double?> _manualChartCashBalances = {};
   final _intradayPortfolioCache = <String, _CachedIntradayPortfolio>{};
   final _portfolioDailyPreviewAccounts = <String>{};
   final _provisionalStartByAccount = <String, DateTime>{};
@@ -489,6 +523,7 @@ class ChartsPageState extends State<ChartsPage>
           _portfolioSeriesByAccount = Map.of(cached.series);
           _portfolioReturnSeriesByAccount = Map.of(cached.returns);
           _portfolioCashFlowsByAccount = Map.of(cached.flows);
+          _manualChartCashBalances = Map.of(cached.cashBalances);
           _favoriteIntraday.addAll(cached.favorites);
           _favoriteIntradayErrors.addAll(cached.favoriteErrors);
           _portfolioDailyPreviewAccounts
@@ -501,7 +536,8 @@ class ChartsPageState extends State<ChartsPage>
           _restoredFavoriteCandles = cached.candles;
           _portfolioLoading = false;
           _periodTransition = false;
-        } else if (_selectedFavorites.isEmpty) {
+        } else if (_selectedFavorites.isEmpty &&
+            _manualChartCashBalances.isEmpty) {
           _hydratePortfolioSeriesFromCache(
             context.read<AccountManager>(),
             replaceExisting: true,

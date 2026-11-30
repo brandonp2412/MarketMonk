@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:market_monk/market_data/web_market_uri.dart';
 
 void main() {
@@ -43,6 +44,24 @@ void main() {
       ),
       other,
     );
+  });
+
+  test('identifies HTML SPA fallback even without content type', () {
+    expect(
+      isHtmlMarketResponse(http.Response('<!DOCTYPE html><html>', 200)),
+      isTrue,
+    );
+    expect(
+      isHtmlMarketResponse(
+        http.Response(
+          'error',
+          200,
+          headers: {'content-type': 'text/html'},
+        ),
+      ),
+      isTrue,
+    );
+    expect(isHtmlMarketResponse(http.Response('{"chart":{}}', 200)), isFalse);
   });
 
   test('insecure configured gateway is rejected', () {

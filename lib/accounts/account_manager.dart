@@ -12,6 +12,7 @@ import 'package:market_monk/legacy_database_source.dart';
 import 'package:market_monk/legacy_profile_database.dart' as legacy;
 import 'package:market_monk/legacy_profile_import.dart';
 import 'package:market_monk/logging.dart';
+import 'package:market_monk/historical_valuations.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/sqlite_settings.dart';
 import 'package:market_monk/unified_database_backup.dart';
@@ -185,6 +186,18 @@ class CachedIbkrTradeHistoryData {
 class AccountManager extends ChangeNotifier {
   List<String> accounts = ['Default'];
   String activeAccount = 'Default';
+  bool _combinedPortfolioSelected = false;
+
+  bool get combinedPortfolioSelected => _combinedPortfolioSelected;
+
+  List<String> get visibleAccounts =>
+      accounts.where((name) => !isAccountHidden(name)).toList();
+
+  void selectCombinedPortfolio() {
+    _combinedPortfolioSelected = true;
+    notifyListeners();
+  }
+
   int ibkrRefreshVersion = 0;
   final Set<String> _hiddenProfileIds = {};
 
@@ -274,6 +287,10 @@ class AccountManager extends ChangeNotifier {
       _profileIdsByName[profile.name] = profile.id;
     }
 
+    await HistoricalValuationBook.migrateStoredProfiles(
+      prefs,
+      _profileIdsByName,
+    );
     final savedProfileId = await _database.readActiveProfileId();
     activeAccount = 'Default';
     for (final profile in profiles) {
@@ -339,6 +356,8 @@ class AccountManager extends ChangeNotifier {
   final Database _database;
   final Map<String, String> _profileIdsByName = {};
   Future<void>? _pendingStorage;
+
+  String? profileIdForAccount(String name) => _profileIdsByName[name];
 
   String get activeProfileId =>
       _profileIdsByName[activeAccount] ?? 'profile-default';
@@ -540,13 +559,20 @@ class AccountManager extends ChangeNotifier {
       _serializeStorage(() => _switchAccount(name));
 
   Future<void> _switchAccount(String name) async {
-    if (name == activeAccount) return;
+    if (name == activeAccount) {
+      if (_combinedPortfolioSelected) {
+        _combinedPortfolioSelected = false;
+        notifyListeners();
+      }
+      return;
+    }
     final profileId = _profileIdsByName[name];
     if (profileId == null) {
       talker.warning('Ignored switch to an unknown portfolio account');
       return;
     }
 
+    _combinedPortfolioSelected = false;
     activeAccount = name;
     clearAllSyncCache();
     notifyListeners();
@@ -569,20 +595,24 @@ class AccountManager extends ChangeNotifier {
     );
     try {
       final copy = await sourceFile.copy(p.join(temp.path, 'profile.sqlite'));
-      final source =
-          legacy.LegacyProfileDatabase.connect(openNativeSqliteFile(copy));
-      try {
-        await importLegacyProfile(_database, source, activeProfileId);
-      } finally {
-        await source.close();
-      }
-      await _loadProfileState(activeAccount);
-      clearAllSyncCache();
-      notifyListeners();
-      talker.info('Imported SQLite profile into unified database');
+      await _importStagedProfile(copy);
     } finally {
       await temp.delete(recursive: true);
     }
+  }
+
+  Future<void> _importStagedProfile(File file) async {
+    final source =
+        legacy.LegacyProfileDatabase.connect(openNativeSqliteFile(file));
+    try {
+      await importLegacyProfile(_database, source, activeProfileId);
+    } finally {
+      await source.close();
+    }
+    await _loadProfileState(activeAccount);
+    clearAllSyncCache();
+    notifyListeners();
+    talker.info('Imported SQLite profile into unified database');
   }
 
   Future<File> exportSqliteDatabase(Directory directory) =>
@@ -597,12 +627,6 @@ class AccountManager extends ChangeNotifier {
 
   Future<bool> importSqliteDatabase(File sourceFile) =>
       _serializeStorage(() async {
-        if (!await isUnifiedBackupSqlite(sourceFile)) {
-          await _importDatabase(sourceFile);
-          return false;
-        }
-        final prefs = await SqliteSettings.getInstance();
-        await prefs.flush();
         final directory = await (await getTemporaryDirectory()).createTemp(
           'market-monk-sqlite-restore-',
         );
@@ -610,6 +634,12 @@ class AccountManager extends ChangeNotifier {
           final snapshot = await sourceFile.copy(
             p.join(directory.path, 'restore.sqlite'),
           );
+          if (!await isUnifiedBackupSqlite(snapshot)) {
+            await _importStagedProfile(snapshot);
+            return false;
+          }
+          final prefs = await SqliteSettings.getInstance();
+          await prefs.flush();
           await restoreUnifiedDatabase(_database, snapshot);
           await _refreshRestoredState();
           return true;

@@ -405,7 +405,7 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                 _SummaryRow(
                                   label: context.l10n.text('Avg cost'),
                                   value: temporal == null
-                                      ? 'Historical FX unavailable'
+                                      ? '—'
                                       : fmtCurrency(
                                           temporal.basis / position.netShares,
                                         ),
@@ -418,7 +418,7 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                 _SummaryRow(
                                   label: context.l10n.text('Unrealized P/L'),
                                   value: unrealizedPL == null
-                                      ? 'Historical FX unavailable'
+                                      ? '—'
                                       : '${unrealizedPL >= 0 ? '+' : ''}${fmtCurrency(unrealizedPL)}'
                                           ' (${temporal!.percent.toStringAsFixed(2)}%)',
                                   color: unrealizedPL == null
@@ -447,7 +447,7 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                     'Imported realized P/L',
                                   ),
                                   value: totalRealizedUsd == null
-                                      ? 'Historical FX unavailable'
+                                      ? '—'
                                       : '${totalRealizedUsd >= 0 ? '+' : ''}${fmtCurrency(totalRealizedUsd)}',
                                   color: switch (true) {
                                     _ when totalRealizedUsd == null => null,
@@ -462,7 +462,7 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                   label: context.l10n.text('Total gain'),
                                   // totalGain is in USD (both components converted above).
                                   value: totalGain == null
-                                      ? 'Historical FX unavailable'
+                                      ? '—'
                                       : '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}',
                                   color: switch (true) {
                                     _ when totalGain == null => null,
@@ -849,7 +849,7 @@ class _EditTradeDialogState extends State<_EditTradeDialog> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Historical FX unavailable: $error')),
+          SnackBar(content: Text('FX rate unavailable')),
         );
       }
       return;
@@ -924,8 +924,7 @@ class _EditTradeDialogState extends State<_EditTradeDialog> {
               controller: _rawCurrency,
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(
-                labelText: 'Original quote unit (USD, GBP, GBp, etc.)',
-                helperText: 'Required to verify an old trade',
+                labelText: 'Quote currency',
                 border: OutlineInputBorder(),
               ),
             ),

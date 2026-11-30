@@ -437,8 +437,11 @@ class _MyHomePageState extends State<MyHomePage> {
                         ? const PortfolioPage()
                         : const PortfolioPage(isActive: false),
                     !settingsVisible && _currentIndex == 2
-                        ? const HoldingsPage()
-                        : const HoldingsPage(isActive: false),
+                        ? HoldingsPage(hasBottomDock: !desktop)
+                        : HoldingsPage(
+                            isActive: false,
+                            hasBottomDock: !desktop,
+                          ),
                   ],
                 ),
               );

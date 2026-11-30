@@ -266,19 +266,25 @@ extension _DesktopSettingsView on _SettingsPageState {
           children: [
             if (_matchesSearch('Data', 'Export database'))
               OutlinedButton.icon(
-                onPressed: () => _exportBackup(context),
+                onPressed: () => SettingsDataTransfer.exportBackup(context),
                 icon: const Icon(Icons.download),
                 label: Text(context.l10n.text('Export database')),
               ),
             if (_matchesSearch('Data', 'Import database'))
               OutlinedButton.icon(
-                onPressed: () => _importDatabase(context),
+                onPressed: () => SettingsDataTransfer.importDatabase(context),
                 icon: const Icon(Icons.upload),
                 label: Text(context.l10n.text('Import database')),
               ),
+            if (_matchesSearch('Data', 'Accounting'))
+              OutlinedButton.icon(
+                onPressed: () => openInvestmentAccounting(context),
+                icon: const Icon(Icons.account_balance_outlined),
+                label: const Text('Accounting'),
+              ),
             if (_matchesSearch('Data', 'Import CSV'))
               OutlinedButton.icon(
-                onPressed: () => _importCsv(context),
+                onPressed: () => SettingsDataTransfer.importCsv(context),
                 icon: const Icon(Icons.table_chart),
                 label: Text(context.l10n.text('Import CSV')),
               ),

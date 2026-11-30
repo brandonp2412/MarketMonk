@@ -61,8 +61,8 @@ class WebRateLimitNotice {
         SnackBar(
           content: Text(
             pending == WebMarketProblem.rateLimited
-                ? 'Web market data limit hit. Native apps have no web quota.'
-                : 'Web market data unavailable (possibly rate limited). Native apps bypass the web quota.',
+                ? 'Market data rate limit reached'
+                : 'Market data unavailable',
           ),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 8),

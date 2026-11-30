@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:drafter/drafter.dart';
@@ -10,6 +11,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/market_line_chart.dart';
 import 'package:market_monk/desktop_context_menu.dart';
 import 'package:market_monk/portfolio_chart_scale.dart';
+
+/// Counts point visits rather than relying on machine-specific wall time.
+class _CountingPoints extends ListBase<MarketLineChartPoint> {
+  final List<MarketLineChartPoint> _points;
+  int reads = 0;
+  _CountingPoints(this._points);
+  @override
+  int get length => _points.length;
+  @override
+  set length(int value) => throw UnsupportedError('immutable');
+  @override
+  MarketLineChartPoint operator [](int index) {
+    reads++;
+    return _points[index];
+  }
+
+  @override
+  void operator []=(int index, MarketLineChartPoint value) =>
+      throw UnsupportedError('immutable');
+}
 
 void main() {
   Widget chart({
@@ -96,6 +117,47 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
   }
+
+  testWidgets('long irregular history projects all points in linear work',
+      (tester) async {
+    const count = 1500;
+    final points = _CountingPoints([
+      for (var i = 0; i < count; i++)
+        MarketLineChartPoint(
+          (i + i ~/ 5).toDouble(),
+          (i % 17).toDouble(),
+          column: i,
+        ),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 300,
+            child: MarketLineChart(
+              series: [
+                MarketLineChartSeries(points: points, color: Colors.blue),
+              ],
+              xLabels: List.generate(count, (i) => 'Day $i'),
+              xAxisPositions:
+                  List.generate(count, (i) => (i + i ~/ 5).toDouble()),
+              pointCount: count,
+              yLabelFormatter: (value) => value.toStringAsFixed(1),
+              tooltipRowLabel: (mark) => 'Column ${mark.index}',
+              curveLines: false,
+              curveSmoothness: 0,
+            ),
+          ),
+        ),
+      ),
+    );
+    final current = scene(tester);
+    expect(current.marks.length, count);
+    expect(current.marks.first.center.dx, closeTo(current.bounds!.left, 0.01));
+    expect(current.marks.last.center.dx, closeTo(current.bounds!.right, 0.01));
+    expect(points.reads, lessThan(count * 100));
+  });
 
   testWidgets('keyboard selects points, filters a range and resets zoom',
       (tester) async {

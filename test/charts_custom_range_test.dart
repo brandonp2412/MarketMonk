@@ -257,7 +257,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('+4.00%'), findsOneWidget);
+    final accountPercent = find.descendant(
+      of: find.byKey(const Key('chart-account-selector-Default')),
+      matching: find.text('+4.00%'),
+    );
+    expect(accountPercent, findsOneWidget);
     expect(find.text('+20.00%'), findsOneWidget);
     await tester.tap(find.text('SPY'));
     await tester.pumpAndSettle();
@@ -295,7 +299,13 @@ void main() {
     await tester.tap(find.text('Start from this date'));
     await tester.pumpAndSettle();
 
-    expect(find.text('+1.96%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('+1.96%'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('+4.35%'), findsOneWidget);
     expect(find.text('+4.00%'), findsNothing);
     expect(find.text('+20.00%'), findsNothing);

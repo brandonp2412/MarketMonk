@@ -191,7 +191,7 @@ double? verifiedTradeAmountUsd(Trade trade, double rawAmount) {
 String fmtTradeNative(Trade trade, double amount) {
   final raw = trade.rawCurrency;
   if (raw == null) {
-    return '${amount.toStringAsFixed(2)} (unit unverified)';
+    return amount.toStringAsFixed(2);
   }
   final code = normalizedQuoteCurrency(raw);
   return NumberFormat.simpleCurrency(name: code)

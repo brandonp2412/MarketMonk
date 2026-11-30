@@ -523,8 +523,296 @@ i1.GeneratedColumn<String> _column_44(String aliasedName) =>
 i1.GeneratedColumn<int> _column_45(String aliasedName) =>
     i1.GeneratedColumn<int>('effective_date', aliasedName, true,
         type: i1.DriftSqlType.int, $customConstraints: 'NULL');
+
+final class Schema3 extends i0.VersionedSchema {
+  Schema3({required super.database}) : super(version: 3);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    profiles,
+    appState,
+    appSettings,
+    trades,
+    ibkrSettings,
+    ibkrCacheEntries,
+    candles,
+    symbolMetadata,
+    quoteCurrencyChanges,
+    manualCashHoldings,
+    manualCashAdjustments,
+    idxUnifiedProfilesSortOrder,
+    idxUnifiedTradesProfileSymbolDate,
+    idxQuoteCurrencyChangesSymbolDate,
+    idxManualCashAdjustmentsHoldingDay,
+  ];
+  late final Shape0 profiles = Shape0(
+      source: i0.VersionedTable(
+        entityName: 'profiles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_0,
+          _column_1,
+          _column_2,
+          _column_3,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape1 appState = Shape1(
+      source: i0.VersionedTable(
+        entityName: 'app_state',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_4,
+          _column_5,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape2 appSettings = Shape2(
+      source: i0.VersionedTable(
+        entityName: 'app_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY("key")',
+        ],
+        columns: [
+          _column_6,
+          _column_7,
+          _column_8,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape3 trades = Shape3(
+      source: i0.VersionedTable(
+        entityName: 'trades',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_9,
+          _column_10,
+          _column_11,
+          _column_12,
+          _column_13,
+          _column_14,
+          _column_15,
+          _column_16,
+          _column_17,
+          _column_18,
+          _column_19,
+          _column_20,
+          _column_21,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape4 ibkrSettings = Shape4(
+      source: i0.VersionedTable(
+        entityName: 'ibkr_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(profile_id)',
+        ],
+        columns: [
+          _column_10,
+          _column_22,
+          _column_23,
+          _column_24,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape5 ibkrCacheEntries = Shape5(
+      source: i0.VersionedTable(
+        entityName: 'ibkr_cache_entries',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(profile_id, kind, cache_key)',
+        ],
+        columns: [
+          _column_10,
+          _column_25,
+          _column_26,
+          _column_27,
+          _column_28,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape6 candles = Shape6(
+      source: i0.VersionedTable(
+        entityName: 'candles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol, date)',
+        ],
+        columns: [
+          _column_11,
+          _column_29,
+          _column_30,
+          _column_31,
+          _column_32,
+          _column_33,
+          _column_34,
+          _column_35,
+          _column_19,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape7 symbolMetadata = Shape7(
+      source: i0.VersionedTable(
+        entityName: 'symbol_metadata',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol)',
+        ],
+        columns: [
+          _column_11,
+          _column_36,
+          _column_37,
+          _column_38,
+          _column_39,
+          _column_40,
+          _column_28,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape8 quoteCurrencyChanges = Shape8(
+      source: i0.VersionedTable(
+        entityName: 'quote_currency_changes',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_9,
+          _column_11,
+          _column_41,
+          _column_42,
+          _column_43,
+          _column_44,
+          _column_45,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape9 manualCashHoldings = Shape9(
+      source: i0.VersionedTable(
+        entityName: 'manual_cash_holdings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_9,
+          _column_10,
+          _column_46,
+          _column_47,
+          _column_48,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape10 manualCashAdjustments = Shape10(
+      source: i0.VersionedTable(
+        entityName: 'manual_cash_adjustments',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_9,
+          _column_49,
+          _column_50,
+          _column_51,
+          _column_52,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Index idxUnifiedProfilesSortOrder = i1.Index(
+      'idx_unified_profiles_sort_order',
+      'CREATE INDEX idx_unified_profiles_sort_order ON profiles (sort_order)');
+  final i1.Index idxUnifiedTradesProfileSymbolDate = i1.Index(
+      'idx_unified_trades_profile_symbol_date',
+      'CREATE INDEX idx_unified_trades_profile_symbol_date ON trades (profile_id, symbol, trade_date)');
+  final i1.Index idxQuoteCurrencyChangesSymbolDate = i1.Index(
+      'idx_quote_currency_changes_symbol_date',
+      'CREATE INDEX idx_quote_currency_changes_symbol_date ON quote_currency_changes (symbol, observed_at)');
+  final i1.Index idxManualCashAdjustmentsHoldingDay = i1.Index(
+      'idx_manual_cash_adjustments_holding_day',
+      'CREATE INDEX idx_manual_cash_adjustments_holding_day ON manual_cash_adjustments (holding_id, day)');
+}
+
+class Shape9 extends i0.VersionedTable {
+  Shape9({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get profileId =>
+      columnsByName['profile_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get currency =>
+      columnsByName['currency']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get label =>
+      columnsByName['label']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get interestRate =>
+      columnsByName['interest_rate']! as i1.GeneratedColumn<double>;
+}
+
+i1.GeneratedColumn<String> _column_46(String aliasedName) =>
+    i1.GeneratedColumn<String>('currency', aliasedName, false,
+        type: i1.DriftSqlType.string, $customConstraints: 'NOT NULL');
+i1.GeneratedColumn<String> _column_47(String aliasedName) =>
+    i1.GeneratedColumn<String>('label', aliasedName, true,
+        type: i1.DriftSqlType.string, $customConstraints: 'NULL');
+i1.GeneratedColumn<double> _column_48(String aliasedName) =>
+    i1.GeneratedColumn<double>('interest_rate', aliasedName, true,
+        type: i1.DriftSqlType.double, $customConstraints: 'NULL');
+
+class Shape10 extends i0.VersionedTable {
+  Shape10({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get holdingId =>
+      columnsByName['holding_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get day =>
+      columnsByName['day']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get amount =>
+      columnsByName['amount']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get isInterest =>
+      columnsByName['is_interest']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_49(String aliasedName) =>
+    i1.GeneratedColumn<int>('holding_id', aliasedName, false,
+        type: i1.DriftSqlType.int,
+        $customConstraints:
+            'NOT NULL REFERENCES manual_cash_holdings(id)ON DELETE CASCADE');
+i1.GeneratedColumn<int> _column_50(String aliasedName) =>
+    i1.GeneratedColumn<int>('day', aliasedName, false,
+        type: i1.DriftSqlType.int, $customConstraints: 'NOT NULL');
+i1.GeneratedColumn<double> _column_51(String aliasedName) =>
+    i1.GeneratedColumn<double>('amount', aliasedName, false,
+        type: i1.DriftSqlType.double, $customConstraints: 'NOT NULL');
+i1.GeneratedColumn<int> _column_52(String aliasedName) =>
+    i1.GeneratedColumn<int>('is_interest', aliasedName, false,
+        type: i1.DriftSqlType.int,
+        $customConstraints: 'NOT NULL CHECK (is_interest IN (0, 1))');
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -533,6 +821,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from1To2(migrator, schema);
         return 2;
+      case 2:
+        final schema = Schema3(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from2To3(migrator, schema);
+        return 3;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -541,8 +834,10 @@ i0.MigrationStepWithVersion migrationSteps({
 
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
       from1To2: from1To2,
+      from2To3: from2To3,
     ));

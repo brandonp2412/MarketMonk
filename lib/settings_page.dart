@@ -15,6 +15,7 @@ import 'package:market_monk/backup_archive.dart';
 import 'package:market_monk/bottom_nav.dart';
 import 'package:market_monk/csv_import.dart';
 import 'package:market_monk/ibkr_api.dart';
+import 'package:market_monk/investment_accounting_page.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/logging.dart';
 import 'package:market_monk/market_data_store.dart';
@@ -112,7 +113,13 @@ class _SettingsPageState extends State<SettingsPage> {
     ],
     'Keyboard': ['Vi key bindings', 'Reset to defaults'],
     'Accounts': ['Manage accounts', 'Currencies', 'Interactive Brokers'],
-    'Data': ['Export database', 'Import database', 'Import CSV', 'Sync'],
+    'Data': [
+      'Export database',
+      'Import database',
+      'Import CSV',
+      'Accounting',
+      'Sync',
+    ],
     'Danger zone': ['Delete all data'],
     'About': ["What's New", 'Version', 'Author', 'Source code'],
   };
@@ -128,7 +135,13 @@ class _SettingsPageState extends State<SettingsPage> {
       'Chart shading',
     ],
     'Accounts': ['Manage accounts', 'Currencies', 'Interactive Brokers'],
-    'Data': ['Export database', 'Import database', 'Import CSV', 'Sync'],
+    'Data': [
+      'Export database',
+      'Import database',
+      'Import CSV',
+      'Accounting',
+      'Sync',
+    ],
     'Danger zone': ['Delete all data'],
     'About': [
       "What's New",
@@ -855,7 +868,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: ListTile(
                 leading: const Icon(Icons.download),
                 title: Text(context.l10n.text('Export database')),
-                onTap: () => _exportBackup(context),
+                onTap: () => SettingsDataTransfer.exportBackup(context),
               ),
             ),
           if (_matchesSearch('Data', 'Import database'))
@@ -864,7 +877,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: ListTile(
                 leading: const Icon(Icons.upload),
                 title: Text(context.l10n.text('Import database')),
-                onTap: () => _importDatabase(context),
+                onTap: () => SettingsDataTransfer.importDatabase(context),
               ),
             ),
           if (_matchesSearch('Data', 'Import CSV'))
@@ -875,8 +888,14 @@ class _SettingsPageState extends State<SettingsPage> {
               child: ListTile(
                 leading: const Icon(Icons.table_chart),
                 title: Text(context.l10n.text('Import CSV')),
-                onTap: () => _importCsv(context),
+                onTap: () => SettingsDataTransfer.importCsv(context),
               ),
+            ),
+          if (_matchesSearch('Data', 'Accounting'))
+            ListTile(
+              leading: const Icon(Icons.account_balance_outlined),
+              title: const Text('Accounting'),
+              onTap: () => openInvestmentAccounting(context),
             ),
           if (_matchesSearch('Data', 'Sync'))
             ListTile(

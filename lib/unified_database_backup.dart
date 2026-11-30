@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show TableInfo;
+
 import 'package:market_monk/native_sqlite_file.dart';
 import 'package:market_monk/database.dart';
 
@@ -44,75 +45,51 @@ Future<void> restoreUnifiedDatabase(
       );
     }
 
-    await destination.transaction(() async {
-      await destination.delete(destination.trades).go();
-      await destination.delete(destination.ibkrCacheEntries).go();
-      await destination.delete(destination.ibkrSettings).go();
-      await destination.delete(destination.appState).go();
-      await destination.delete(destination.profiles).go();
-      await destination.delete(destination.appSettings).go();
-      await destination.delete(destination.candles).go();
-      await destination.delete(destination.symbolMetadata).go();
-
-      final settings = await source.select(source.appSettings).get();
-      final state = await source.select(source.appState).get();
-      final trades = await source.select(source.trades).get();
-      final ibkrSettings = await source.select(source.ibkrSettings).get();
-      final ibkrCaches = await source.select(source.ibkrCacheEntries).get();
-      final metadata = await source.select(source.symbolMetadata).get();
-      await destination.batch((batch) {
-        batch.insertAll(
+    await destination.customStatement(
+      'ATTACH DATABASE ? AS restore_source',
+      [sourceFile.path],
+    );
+    try {
+      await destination.transaction(() async {
+        final tables = <TableInfo>[
           destination.profiles,
-          profiles.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
-          destination.appSettings,
-          settings.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
           destination.appState,
-          state.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
+          destination.appSettings,
           destination.trades,
-          trades.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
           destination.ibkrSettings,
-          ibkrSettings.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
           destination.ibkrCacheEntries,
-          ibkrCaches.map((row) => row.toCompanion(true)).toList(),
-        );
-        batch.insertAll(
+          destination.candles,
           destination.symbolMetadata,
-          metadata.map((row) => row.toCompanion(true)).toList(),
-        );
-      });
-
-      // Limit candle allocations on users with years of historical prices.
-      const pageSize = 1000;
-      for (var offset = 0;; offset += pageSize) {
-        final rows = await (source.select(source.candles)
-              ..orderBy([
-                (row) => OrderingTerm.asc(row.symbol),
-                (row) => OrderingTerm.asc(row.date),
-              ])
-              ..limit(pageSize, offset: offset))
-            .get();
-        if (rows.isEmpty) break;
-        await destination.batch((batch) {
-          batch.insertAll(
-            destination.candles,
-            rows.map((row) => row.toCompanion(true)).toList(),
+          destination.quoteCurrencyChanges,
+          destination.manualCashHoldings,
+          destination.manualCashAdjustments,
+        ];
+        for (final table in tables.reversed) {
+          await destination
+              .customStatement('DELETE FROM main."${table.actualTableName}"');
+        }
+        for (final table in tables) {
+          final name = '"${table.actualTableName}"';
+          final columns =
+              table.$columns.map((column) => '"${column.$name}"').join(', ');
+          await destination.customStatement(
+            'INSERT INTO main.$name ($columns) SELECT $columns FROM restore_source.$name',
           );
-        });
-      }
-      await destination.writeSetting(Database.legacyMigrationCompleteKey, true);
-      await destination.writeSetting('sqliteMigrationCompleteV1', true);
-      await destination.writeSetting('legacyAppStateMigrationCompleteV1', true);
-    });
+        }
+        await destination.writeSetting(
+          Database.legacyMigrationCompleteKey,
+          true,
+        );
+        await destination.writeSetting('sqliteMigrationCompleteV1', true);
+        await destination.writeSetting(
+          'legacyAppStateMigrationCompleteV1',
+          true,
+        );
+        destination.markTablesUpdated(tables);
+      });
+    } finally {
+      await destination.customStatement('DETACH DATABASE restore_source');
+    }
   } finally {
     await source.close();
   }

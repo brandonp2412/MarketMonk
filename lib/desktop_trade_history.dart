@@ -74,7 +74,7 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
   }
 
   String _signedUsd(double? value) {
-    if (value == null) return 'Historical FX unavailable';
+    if (value == null) return '—';
     return '${value >= 0 ? '+' : ''}${fmtCurrency(value)}';
   }
 

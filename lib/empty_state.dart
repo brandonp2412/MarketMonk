@@ -9,6 +9,9 @@ class AppEmptyState extends StatelessWidget {
     this.actionLabel,
     this.actionIcon = Icons.arrow_forward_rounded,
     this.onAction,
+    this.secondaryActionLabel,
+    this.secondaryActionIcon = Icons.arrow_forward_rounded,
+    this.onSecondaryAction,
     this.compact = false,
   });
 
@@ -18,6 +21,9 @@ class AppEmptyState extends StatelessWidget {
   final String? actionLabel;
   final IconData actionIcon;
   final VoidCallback? onAction;
+  final String? secondaryActionLabel;
+  final IconData secondaryActionIcon;
+  final VoidCallback? onSecondaryAction;
   final bool compact;
 
   @override
@@ -51,17 +57,30 @@ class AppEmptyState extends StatelessWidget {
           ],
           if (onAction != null && actionLabel != null) ...[
             SizedBox(height: compact ? 8 : 18),
-            FilledButton.icon(
-              onPressed: onAction,
-              icon: Icon(actionIcon),
-              label: Text(actionLabel!),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.icon(
+                  onPressed: onAction,
+                  icon: Icon(actionIcon),
+                  label: Text(actionLabel!),
+                ),
+                if (onSecondaryAction != null && secondaryActionLabel != null)
+                  OutlinedButton.icon(
+                    onPressed: onSecondaryAction,
+                    icon: Icon(secondaryActionIcon),
+                    label: Text(secondaryActionLabel!),
+                  ),
+              ],
             ),
           ],
         ],
       ),
     );
 
-    final interactiveContent = onAction == null
+    final interactiveContent = onAction == null || onSecondaryAction != null
         ? content
         : Semantics(
             button: true,

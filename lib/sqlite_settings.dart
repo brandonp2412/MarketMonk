@@ -17,6 +17,8 @@ class SqliteSettings {
   static SqliteSettings? _loaded;
   Future<void> _pendingWrites = Future.value();
 
+  static SqliteSettings? get loaded => _loaded;
+
   /// Opens SQLite and completes the legacy import before exposing any state.
   static Future<SqliteSettings> getInstance() async {
     if (_loaded != null) return _loaded!;

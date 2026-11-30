@@ -42,6 +42,15 @@ Future<http.Response> marketDataGet(
       final problem = classifyWebMarketResponse(response);
       if (problem != null) webRateLimitNotice.report(problem);
     }
+    if (kIsWeb &&
+        target != uri &&
+        response.statusCode == 200 &&
+        isHtmlMarketResponse(response)) {
+      throw StateError(
+        'Market data gateway returned HTML instead of JSON. '
+        'Serve MarketMonk with its finance gateway, not a static preview server.',
+      );
+    }
     return response;
   } on http.ClientException {
     // Cloudflare may reject quota-exhausted requests before executing the
@@ -52,3 +61,10 @@ Future<http.Response> marketDataGet(
     rethrow;
   }
 }
+
+/// Static SPA hosts sometimes return their index page for missing API routes.
+bool isHtmlMarketResponse(http.Response response) =>
+    response.headers['content-type']?.toLowerCase().contains('text/html') ==
+        true ||
+    RegExp(r'^\s*<(?:!doctype\s+html|html\b)', caseSensitive: false)
+        .hasMatch(response.body);

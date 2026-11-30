@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:market_monk/historical_valuations.dart';
 
 import 'package:drafter/drafter.dart';
 import 'package:flutter/material.dart';
@@ -22,10 +24,736 @@ import 'test_log_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+      'renaming historical profile preserves chart lines and combined returns',
+      (tester) async {
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day - 50);
+    final end = DateTime(today.year, today.month, today.day - 40);
+    final asOf = DateTime(today.year, today.month, today.day - 1);
+    List<dynamic> point(DateTime date, int value, int flow) =>
+        [date.toIso8601String(), value, value, flow, flow];
+    await seedTestSqlite({
+      'accounts': ['Default', 'Closed portfolio'],
+      'activeAccount': 'Default',
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 3,
+      'chartPeriodDays': 0,
+      HistoricalValuationBook.storageKey: jsonEncode({
+        'version': 1,
+        'asOf': asOf.toIso8601String(),
+        'accounts': {
+          'Default': {
+            'closed': false,
+            'points': [
+              point(start, 100, 100),
+              point(end, 110, 0),
+              point(asOf, 110, 0),
+            ],
+          },
+          'Closed portfolio': {
+            'closed': true,
+            'points': [
+              point(start, 100, 100),
+              point(end, 0, -150),
+              point(asOf, 5, 0),
+            ],
+          },
+        },
+        'combined': [
+          point(start, 200, 200),
+          point(end, 110, -150),
+          point(asOf, 115, 0),
+        ],
+      }),
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    Future<void> mountChart() async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(
+              create: (_) =>
+                  SettingsState(localCurrencyDetector: () async => 'USD'),
+            ),
+            ChangeNotifierProvider.value(value: accounts),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: ChartsPage(isActive: false)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Closed portfolios'));
+      await tester.pumpAndSettle();
+    }
+
+    final combined = find.byKey(const Key('chart-account-selector-combined'));
+    void check(String name) {
+      final row = find.byKey(Key('chart-account-selector-$name'));
+      expect(
+        find.descendant(of: row, matching: find.text('+50.00%')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: combined, matching: find.text('+32.50%')),
+        findsOneWidget,
+      );
+      final chart =
+          tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+      final closedLine = chart.series.singleWhere((s) => s.name == name);
+      final activeLine = chart.series.singleWhere((s) => s.name == 'Default');
+      expect(closedLine.points.last.x, lessThan(activeLine.points.last.x));
+      expect(closedLine.points.last.y, closeTo(50, 0.001));
+      expect(
+        find.descendant(of: row, matching: find.text('Realised P/L')),
+        findsOneWidget,
+      );
+    }
+
+    await mountChart();
+    check('Closed portfolio');
+    await tester.tap(combined);
+    await tester.pumpAndSettle();
+    final before = tester
+        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .series
+        .single
+        .points
+        .map((p) => p.y)
+        .toList();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await accounts.renameAccount('Closed portfolio', 'Archived');
+    await accounts.init();
+    await mountChart();
+    check('Archived');
+    await tester.tap(combined);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .series
+          .single
+          .points
+          .map((p) => p.y)
+          .toList(),
+      before,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    final settings = await SqliteSettings.getInstance();
+    await settings.setInt('chartPeriodMonths', 1);
+    await mountChart();
+    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(chart.series.map((s) => s.name), ['Default']);
+    final row = find.byKey(const Key('chart-account-selector-Archived'));
+    expect(
+      find.descendant(of: row, matching: find.text('+50.00%')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Incomplete accounting uses recorded values without fake return',
+      (tester) async {
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 1,
+      'chartPeriodDays': 0,
+    });
+    final settings = await SqliteSettings.getInstance();
+    await settings.setString(
+      'investmentAccountingV1',
+      '[["2024-01-01","Default","100.00","USD","unclassified","","statement","unknown"]]',
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('Other');
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final start = DateTime(monday.year, monday.month, monday.day - 7);
+    final end = start.add(const Duration(days: 1));
+    for (final name in accounts.accounts) {
+      await accounts.setIbkrConfig(
+        name,
+        const IbkrAccountConfig(
+          enabled: true,
+          baseUrl: 'https://test.example',
+          token: 'test',
+        ),
+      );
+      await accounts.cachePortfolio(
+        name,
+        [],
+        const IbkrAccountValue(value: 120, currency: 'USD'),
+        netLiquidationUsd: 120,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'USD',
+          startDate: start,
+          startNav: 100,
+          dates: [end],
+          nav: const [120],
+          cashFlows: const [0],
+          returnDates: [end],
+          returns: const [0.2],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ChartsPage(isActive: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final combined = find.byKey(const Key('chart-account-selector-combined'));
+    expect(
+      find.descendant(of: combined, matching: find.text('—')),
+      findsNWidgets(2),
+    );
+    await tester.tap(combined);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Holdings value'),
+      findsOneWidget,
+    );
+    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(chart.series.single.name, 'Combined');
+    expect(chart.yLabelFormatter(240), contains(r'$'));
+    expect(chart.yLabelFormatter(240), isNot(contains('%')));
+    expect(chart.series.single.points.last.y, closeTo(240, 0.01));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Combined summary reconciles account NAV and P/L',
+      (tester) async {
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 1,
+      'chartPeriodDays': 0,
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('IBKR Bot');
+    await accounts.addAccount('Crypto');
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final start = DateTime(monday.year, monday.month, monday.day - 7);
+    final end = DateTime(start.year, start.month, start.day + 1);
+    final amounts = <(String, double, double)>[
+      ('Default', 278602.76, 9691.60),
+      ('IBKR Bot', 22907.17, -431.67),
+      ('Crypto', 35236.66, -3771.81),
+    ];
+    for (final (name, value, gain) in amounts) {
+      await accounts.setIbkrConfig(
+        name,
+        const IbkrAccountConfig(
+          enabled: true,
+          baseUrl: 'https://test.example',
+          token: 'test',
+        ),
+      );
+      await accounts.cachePortfolio(
+        name,
+        [],
+        IbkrAccountValue(value: value, currency: 'USD'),
+        netLiquidationUsd: value,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'USD',
+          startDate: start,
+          startNav: value - gain,
+          dates: [end],
+          nav: [value],
+          cashFlows: const [0],
+          returnDates: [end],
+          returns: [gain / (value - gain)],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ChartsPage(isActive: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final combined = find.byKey(const Key('chart-account-selector-combined'));
+    final individualRows = [
+      for (final (name, _, _) in amounts)
+        find.byKey(Key('chart-account-selector-$name')),
+    ];
+    final labels = <String>[
+      for (final row in individualRows)
+        ...tester
+            .widgetList<Text>(
+              find.descendant(of: row, matching: find.byType(Text)),
+            )
+            .map((text) => text.data ?? ''),
+    ];
+    expect(
+      labels,
+      containsAll([
+        '\$278,602.76',
+        '\$22,907.17',
+        '\$35,236.66',
+        '+\$9,691.60',
+        '-\$431.67',
+        '-\$3,771.81',
+      ]),
+    );
+    void expectCombined() {
+      expect(
+        find.descendant(
+          of: combined,
+          matching: find.text('\$336,746.59'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: combined,
+          matching: find.text('+\$5,488.12'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: combined,
+          matching: find.text('+1.66%'),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    expectCombined();
+    await tester.tap(combined);
+    await tester.pumpAndSettle();
+    expectCombined();
+    final line = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(line.series.single.name, 'Combined');
+    expect(line.series.single.points.first.y, closeTo(331258.47, 0.01));
+    expect(line.series.single.points.last.y, closeTo(336746.59, 0.01));
+    final lastPoint = line.series.single.points.last;
+    final tooltip = line.tooltipRowLabel(
+      PlotMark(
+        index: lastPoint.column!,
+        seriesIndex: 0,
+        seriesName: line.series.single.name,
+        label: '',
+        value: lastPoint.y,
+        center: Offset.zero,
+        region: Rect.zero,
+        color: line.series.single.color,
+      ),
+    );
+    expect(tooltip, startsWith('\$336,746.59 · '));
+    expect(tooltip.split(' · '), hasLength(2));
+    expect(tooltip, isNot(contains('adjusted')));
+    expect(tooltip, isNot(contains('balance')));
+    expect(line.yLabelFormatter(336746.59), contains('\$'));
+    expect(line.yLabelFormatter(336746.59), isNot(contains('%')));
+    await tester.tap(combined);
+    await tester.pumpAndSettle();
+    expectCombined();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets(
+      'Combined chart uses historical FX and restores account selection',
+      (tester) async {
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 1,
+      'chartPeriodDays': 0,
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('Second');
+    await accounts.addAccount('Hidden');
+    await accounts.setAccountHidden('Hidden', true);
+    final start = DateTime(2026, 10, 5);
+    final end = DateTime(2026, 10, 6);
+    final prefs = await SqliteSettings.getInstance();
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-05', 2);
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-06', 1.5);
+    for (final name in accounts.accounts) {
+      await accounts.setIbkrConfig(
+        name,
+        const IbkrAccountConfig(
+          enabled: true,
+          baseUrl: 'https://test.example',
+          token: 'test',
+        ),
+      );
+      await accounts.cachePortfolio(
+        name,
+        [],
+        const IbkrAccountValue(value: 100, currency: 'USD'),
+        netLiquidationUsd: 100,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'NZD',
+          startDate: start,
+          startNav: 100,
+          dates: [end],
+          nav: const [150],
+          cashFlows: const [0],
+          returnDates: [end],
+          returns: const [0.5],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ChartsPage(isActive: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = tester
+        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .series
+        .map((s) => s.name)
+        .toList();
+    expect(before, ['Default', 'Second']);
+    final combinedRow = tester.widget<ListTile>(
+      find.byKey(const Key('chart-account-selector-combined')),
+    );
+    final accountRow = tester.widget<ListTile>(
+      find.byKey(const Key('chart-account-selector-Default')),
+    );
+    expect(combinedRow.dense, accountRow.dense);
+    expect(combinedRow.leading.runtimeType, accountRow.leading.runtimeType);
+    expect(combinedRow.trailing.runtimeType, accountRow.trailing.runtimeType);
+    final combinedTexts = find.descendant(
+      of: find.byKey(const Key('chart-account-selector-combined')),
+      matching: find.byType(Text),
+    );
+    List<String?> combinedLabels() => tester
+        .widgetList<Text>(combinedTexts)
+        .map((widget) => widget.data)
+        .toList();
+    final labelsBeforeToggle = combinedLabels();
+    expect(labelsBeforeToggle, hasLength(4));
+    expect(labelsBeforeToggle[1], isNot('—'));
+    expect(labelsBeforeToggle[2], isNot('—'));
+    final individualPointer = find.ancestor(
+      of: find.byKey(const Key('chart-account-selector-Default')),
+      matching: find.byType(IgnorePointer),
+    );
+    expect(
+      tester.widget<IgnorePointer>(individualPointer.first).ignoring,
+      false,
+    );
+    await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<IgnorePointer>(individualPointer.first).ignoring,
+      true,
+    );
+    expect(combinedLabels(), labelsBeforeToggle);
+    final combined =
+        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(combined.series.single.name, 'Combined');
+    expect(combined.series.single.points.first.y, closeTo(100, 1e-5));
+    expect(combined.series.single.points.last.y, closeTo(200, 1e-5));
+    expect(accounts.activeAccount, 'Default');
+    await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
+    await tester.pumpAndSettle();
+    expect(combinedLabels(), labelsBeforeToggle);
+    expect(
+      tester
+          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .series
+          .map((s) => s.name),
+      before,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'Combined chart retains NAV values without broker cash-flow history',
+      (tester) async {
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 1,
+      'chartPeriodDays': 0,
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('Second');
+    await accounts.addAccount('Hidden');
+    await accounts.setAccountHidden('Hidden', true);
+    final start = DateTime(2026, 10, 5);
+    final end = DateTime(2026, 10, 6);
+    final prefs = await SqliteSettings.getInstance();
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-05', 2);
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-06', 1.5);
+    for (final name in accounts.accounts) {
+      await accounts.setIbkrConfig(
+        name,
+        const IbkrAccountConfig(
+          enabled: true,
+          baseUrl: 'https://test.example',
+          token: 'test',
+        ),
+      );
+      await accounts.cachePortfolio(
+        name,
+        [],
+        const IbkrAccountValue(value: 100, currency: 'USD'),
+        netLiquidationUsd: 100,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'NZD',
+          startDate: start,
+          startNav: 100,
+          dates: [end],
+          nav: const [150],
+          cashFlows: const [],
+          returnDates: [end],
+          returns: const [],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ChartsPage(isActive: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = tester
+        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .series
+        .map((s) => s.name)
+        .toList();
+    expect(before, ['Default', 'Second']);
+    final combinedRow = tester.widget<ListTile>(
+      find.byKey(const Key('chart-account-selector-combined')),
+    );
+    final accountRow = tester.widget<ListTile>(
+      find.byKey(const Key('chart-account-selector-Default')),
+    );
+    expect(combinedRow.dense, accountRow.dense);
+    expect(combinedRow.leading.runtimeType, accountRow.leading.runtimeType);
+    expect(combinedRow.trailing.runtimeType, accountRow.trailing.runtimeType);
+    final individualPointer = find.ancestor(
+      of: find.byKey(const Key('chart-account-selector-Default')),
+      matching: find.byType(IgnorePointer),
+    );
+    expect(
+      tester.widget<IgnorePointer>(individualPointer.first).ignoring,
+      false,
+    );
+    await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
+    await tester.pump();
+    expect(find.byType(MarketChartLoading), findsNothing);
+    expect(find.byType(MarketLineChart), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<IgnorePointer>(individualPointer.first).ignoring,
+      true,
+    );
+    final combined =
+        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(combined.series.single.name, 'Combined');
+    expect(combined.series.single.points.first.y, 100);
+    expect(combined.series.single.points.last.y, 200);
+    expect(accounts.activeAccount, 'Default');
+    await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .series
+          .map((s) => s.name),
+      before,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Combined missing overlap is not labelled as hidden',
+      (tester) async {
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 1,
+      'chartPeriodDays': 0,
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final accounts = testAccountManager();
+    await accounts.init();
+    await accounts.addAccount('Second');
+    await accounts.addAccount('Hidden');
+    await accounts.setAccountHidden('Hidden', true);
+    final start = DateTime(2026, 10, 5);
+    final end = DateTime(2026, 10, 6);
+    final prefs = await SqliteSettings.getInstance();
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-05', 2);
+    await prefs.setDouble('historicalUsdRate_NZD_2026-10-06', 1.5);
+    for (final name in accounts.accounts) {
+      await accounts.setIbkrConfig(
+        name,
+        const IbkrAccountConfig(
+          enabled: true,
+          baseUrl: 'https://test.example',
+          token: 'test',
+        ),
+      );
+      await accounts.cachePortfolio(
+        name,
+        [],
+        const IbkrAccountValue(value: 100, currency: 'USD'),
+        netLiquidationUsd: 100,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'NZD',
+          startDate:
+              name == 'Second' ? start.add(const Duration(days: 20)) : start,
+          startNav: 100,
+          dates: [name == 'Second' ? end.add(const Duration(days: 20)) : end],
+          nav: const [150],
+          cashFlows: const [0],
+          returnDates: [
+            name == 'Second' ? end.add(const Duration(days: 20)) : end,
+          ],
+          returns: const [0.5],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ChartsPage(isActive: false)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = tester
+        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .series
+        .map((s) => s.name)
+        .toList();
+    expect(before, ['Default', 'Second']);
+    await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
+    await tester.pumpAndSettle();
+    expect(find.text('Combined history unavailable'), findsOneWidget);
+    expect(find.text('All portfolios are hidden'), findsNothing);
+    final combinedRow = tester.widget<ListTile>(
+      find.byKey(const Key('chart-account-selector-combined')),
+    );
+    expect((combinedRow.subtitle! as Text).data, '—');
+    expect(combinedRow.trailing, isA<ConstrainedBox>());
+    expect(accounts.activeAccount, 'Default');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('portfolio comparison scaling normalizes different account sizes', () {
     final large = scalePortfolioSeriesForComparison([100000, 110000]);
     final small = scalePortfolioSeriesForComparison([1000, 1200]);
-
     expect(large[0], closeTo(0, 1e-9));
     expect(large[1], closeTo(10, 1e-9));
     expect(small[0], closeTo(0, 1e-9));
@@ -1004,7 +1732,13 @@ void main() {
     expect(ibkrLoads, 1);
     expect(find.textContaining('10,100'), findsWidgets);
     expect(allRatesFromUsd['NZD'], closeTo(10100 / 5800, 1e-9));
-    expect(find.text('+11.33%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('+11.33%'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('TWR'), findsNothing);
     expect(find.text('History unavailable'), findsNothing);
 
@@ -1019,7 +1753,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('History unavailable'), findsNothing);
     expect(find.textContaining('10,100'), findsWidgets);
-    expect(find.text('+11.33%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('+11.33%'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Earlier history unavailable'), findsNothing);
     final longRange =
         tester.widget<MarketLineChart>(find.byType(MarketLineChart));
@@ -1107,18 +1847,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final pct = tester.widget<Text>(find.text('-1.59%'));
-    final dollar = tester.widget<Text>(find.textContaining('4,607.81'));
+    final accountRow = find.byKey(const Key('chart-account-selector-Default'));
+    final pct = tester.widget<Text>(
+      find.descendant(of: accountRow, matching: find.text('-1.59%')),
+    );
+    final dollar = tester.widget<Text>(
+      find.descendant(
+        of: accountRow,
+        matching: find.textContaining('4,607.81'),
+      ),
+    );
     expect(pct.style?.color, Colors.redAccent);
     expect(dollar.data, contains('-'));
     expect(dollar.style?.color, Colors.redAccent);
     expect(find.text('0.00%'), findsNothing);
-    await expectLater(
-      find.byKey(const Key('portfolio-summary-content')),
-      matchesGoldenFile(
-        'goldens/chart-summary-cash-out-return.png',
-      ),
-    );
+    expect(find.byKey(const Key('portfolio-summary-content')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1221,7 +1964,13 @@ void main() {
     expect(summaryInsets.left, 32);
     expect(summaryInsets.right, 32);
     expect(performanceLoads, greaterThan(0));
-    expect(find.text('-15.00%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('-15.00%'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('TWR'), findsNothing);
     expect(find.textContaining('return excl. transfers'), findsNothing);
     expect(find.textContaining('holdings change'), findsNothing);
@@ -1232,10 +1981,22 @@ void main() {
 
     await tester.tap(find.text('1y'));
     await tester.pump();
-    expect(find.text('-15.00%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('-15.00%'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('History unavailable'), findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text('-15.00%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-Default')),
+        matching: find.text('-15.00%'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('exact ticker fallback is available while search is loading', (

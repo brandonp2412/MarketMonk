@@ -200,7 +200,11 @@ List<Position> computePositions(
       0.0,
       (sum, trade) => sum + trade.quantity,
     );
-    if (netShares <= 0) continue;
+    final grossShares = symbolTrades.fold(
+      0.0,
+      (sum, trade) => sum + trade.quantity.abs(),
+    );
+    if (netShares <= grossShares * 1e-14) continue;
 
     final nativeCurrency =
         nativeCurrencies[symbol] ?? _symbolCurrencies[symbol] ?? 'UNKNOWN';

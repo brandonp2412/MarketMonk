@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/main.dart';
@@ -97,6 +98,77 @@ void main() {
           );
     }
   }
+
+  test(
+      'local crypto history loads FX at every ruler date and values past holdings',
+      () async {
+    await seedTestSqlite({});
+    final accounts = testAccountManager();
+    await accounts.init();
+    final profile = (await testDatabase.readProfileByName('Default'))!;
+    final bought = DateTime(2026, 8, 10);
+    final sold = DateTime(2026, 10, 20);
+    final cutoff = DateTime(2026, 10, 11);
+    for (final (quantity, price, date) in [
+      (10.0, 10.0, bought),
+      (-5.0, 15.0, sold),
+    ]) {
+      await testDatabase.addTrade(
+        profileId: profile.id,
+        symbol: 'XMR-USD',
+        name: 'Monero',
+        quantity: quantity,
+        price: price,
+        tradeType: quantity > 0 ? 'open' : 'close',
+        tradeDate: date,
+        rawCurrency: 'USD',
+        usdRateAtTrade: 1,
+      );
+    }
+    final holding = Position(
+      symbol: 'XMR-USD',
+      name: 'Monero',
+      nativeCurrency: 'USD',
+      netShares: 5,
+      avgCost: 10,
+      currentPrice: 30,
+      firstBuyDate: bought,
+      lastBuyDate: bought,
+    );
+    final oldCurrency = currency;
+    currency = NumberFormat.simpleCurrency(name: 'NZD');
+    addTearDown(() => currency = oldCurrency);
+    final history = await loadPortfolioHistory(
+      accounts: accounts,
+      accountName: 'Default',
+      positions: [holding],
+      database: testDatabase,
+      now: now,
+      candleSync: (symbol, _, __) async {
+        for (final period in portfolioFortnightlyPeriods(now, bought).skip(1)) {
+          final date = portfolioReturnCutoff(period, now)!;
+          await testDatabase.into(testDatabase.candles).insertOnConflictUpdate(
+                CandlesCompanion.insert(
+                  symbol: symbol,
+                  date: date,
+                  close: const Value(20),
+                  rawCurrency: const Value('USD'),
+                ),
+              );
+        }
+      },
+      rateLoader: (_, date) async =>
+          date.day == bought.day && date.month == bought.month ? 1.5 : 2,
+    );
+    final allocation =
+        history.allocationAt(positions: [holding], date: cutoff)!;
+    expect(allocation.single.value, 200);
+    expect(history.rateAt(cutoff)?['NZD'], 2);
+    final result = history.holdingsReturnAt(allocation, cutoff, 'NZD', 2)!;
+    expect(result.gain, 125);
+    expect(result.basis, 75);
+    expect(result.percent, closeTo(166.666666, .0001));
+  });
 
   test('backfills sold holdings and reconstructs historical cash with dated FX',
       () async {

@@ -143,3 +143,27 @@ class QuoteCurrencyChanges extends Table {
   TextColumn get source => text()();
   DateTimeColumn get effectiveDate => dateTime().nullable()();
 }
+
+@DataClassName('ManualCashHolding')
+class ManualCashHoldings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get profileId =>
+      text().references(Profiles, #id, onDelete: KeyAction.cascade)();
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+  TextColumn get label => text().withLength(max: 120).nullable()();
+  RealColumn get interestRate => real().nullable()();
+}
+
+@TableIndex(
+  name: 'idx_manual_cash_adjustments_holding_day',
+  columns: {#holdingId, #day},
+)
+@DataClassName('ManualCashAdjustment')
+class ManualCashAdjustments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get holdingId => integer()
+      .references(ManualCashHoldings, #id, onDelete: KeyAction.cascade)();
+  IntColumn get day => integer()();
+  RealColumn get amount => real()();
+  BoolColumn get isInterest => boolean()();
+}

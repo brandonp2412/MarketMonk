@@ -86,4 +86,28 @@ void main() {
     await verifier.migrateAndValidate(database, 2);
     await database.close();
   });
+  test('v2 upgrades to v3 and preserves existing profiles', () async {
+    final schema = await verifier.schemaAt(2);
+    addTearDown(schema.close);
+    final old = v2.DatabaseAtV2(schema.newConnection());
+    await old.into(old.profiles).insert(
+          const v2.ProfilesData(
+            id: 'default',
+            name: 'Default',
+            sortOrder: 0,
+            createdAt: 1,
+          ),
+        );
+    await old.close();
+
+    final database = Database.connect(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 3);
+    expect((await database.readProfiles()).single.name, 'Default');
+    expect(await database.select(database.manualCashHoldings).get(), isEmpty);
+    expect(
+      await database.select(database.manualCashAdjustments).get(),
+      isEmpty,
+    );
+  });
 }
