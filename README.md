@@ -28,15 +28,6 @@ MarketMonk helps you follow stock prices, track your holdings, and see how your 
 - 🏦 Connect an optional read-only Interactive Brokers portfolio source
 - ⚙️ Choose your chart settings, currencies, and dashboard layout
 
-# Downloads
-
-MarketMonk supports Android, Windows, and Linux. iOS and macOS are no longer supported.
-
-- Android: [Google Play](https://play.google.com/store/apps/details?id=com.codesail.market_monk), [F-Droid](https://f-droid.org/packages/com.codesail.market_monk), or an APK from [GitHub Releases](https://github.com/brandonp2412/MarketMonk/releases/latest)
-- Windows: [Microsoft Store](https://apps.microsoft.com/detail/9PP4HKV1CMWC?mode=direct) or a ZIP from [GitHub Releases](https://github.com/brandonp2412/MarketMonk/releases/latest)
-- Linux: download the Linux ZIP from [GitHub Releases](https://github.com/brandonp2412/MarketMonk/releases/latest)
-
-<br />
 <p align="center">
     <img alt="MarketMonk holdings overview" src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_en-US.png" height="700"/>
     <img alt="MarketMonk holding trade history" src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_en-US.png" height="700"/>
