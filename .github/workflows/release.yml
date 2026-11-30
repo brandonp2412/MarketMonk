@@ -181,6 +181,20 @@ jobs:
           name: screenshots-tenInchScreenshots
           path: fastlane/metadata/android/en-US/images/tenInchScreenshots
 
+      - name: Replace published screenshot gallery
+        run: rm -rf docs/screenshots
+
+      - name: Download full screenshot gallery
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: marketmonk-screenshot-gallery
+          path: docs/screenshots
+
+      - name: Validate full screenshot gallery
+        run: |
+          test -s docs/screenshots/index.html
+          test "$(find docs/screenshots -type f -name '*.png' | wc -l)" -eq 192
+
       - name: Bump version
         id: version
         env:
@@ -223,7 +237,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           RELEASE_BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
-          git add release-notes/current.txt pubspec.yaml assets/release_history.json assets/changelogs/ fastlane/metadata/android/en-US/images/
+          git add release-notes/current.txt pubspec.yaml assets/release_history.json assets/changelogs/ fastlane/metadata/android/en-US/images/ docs/screenshots/
           git commit -m "Bump version to ${RELEASE_VERSION}+${RELEASE_BUILD_NUMBER} [skip ci]"
           gh auth setup-git
           git pull --rebase origin main
