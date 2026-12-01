@@ -112,7 +112,7 @@ Future<void> appWrapper(WidgetTester tester) async {
     'favoriteName:VOO': 'Vanguard S&P 500 ETF',
     'favoriteName:MSFT': 'Microsoft Corporation',
     'systemColors': false,
-    'curveLines': true,
+    'curveLines': false,
     'displayCurrency': 'USD',
     'visibleCurrencies': ['USD'],
   });
