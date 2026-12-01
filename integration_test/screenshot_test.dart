@@ -462,7 +462,7 @@ void main() {
   shot('full-holdings', holdings);
   shot('full-trade-history', holdings, page: _history);
   shot('full-benchmark-comparison', chart, interact: favorite);
-  shot('full-edit-ticker', portfolio, page: ticker, interact: fillTrade);
+  shot('full-buy-trade', portfolio, page: ticker, interact: fillTrade);
   shot('full-settings', portfolio, page: settings);
   shot('full-candlesticks', chart, interact: candles);
   shot('full-accounts', portfolio, page: accounts, interact: populatedAccounts);

@@ -43,6 +43,8 @@ MarketMonk helps you follow stock prices, track your holdings, and see how your 
 
 [View all screenshots — phone, tablets and desktop](https://brandonp2412.github.io/MarketMonk/screenshots/)
 
+[Regenerate screenshots locally](docs/screenshot-development.md).
+
 # Donations
 
 If you would like to support this project:
