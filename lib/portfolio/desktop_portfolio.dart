@@ -221,8 +221,8 @@ extension _PortfolioDesktopView on PortfolioPageState {
                       valueColor: historyPending
                           ? colorScheme.onSurface
                           : totalGain >= 0
-                              ? Colors.green
-                              : Colors.redAccent,
+                              ? financialGainColor(context)
+                              : financialLossColor(context),
                       icon: historyPending
                           ? Icons.trending_flat_rounded
                           : totalGain >= 0

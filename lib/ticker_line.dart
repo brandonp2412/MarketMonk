@@ -1,5 +1,7 @@
 // ignore_for_file: prefer_interpolation_to_compose_strings
 
+import 'dart:math' as math;
+
 import 'package:drafter/drafter.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -100,6 +102,15 @@ class TickerLine extends StatelessWidget {
             ];
     }
 
+    final priceValues = [
+      for (final spot in spots) spot.y,
+      if (showCandlesticks)
+        for (final candle in candles) ...[candle.low, candle.high],
+    ].where((v) => v.isFinite);
+    final priceRange = priceValues.isEmpty
+        ? 0.0
+        : priceValues.reduce(math.max) - priceValues.reduce(math.min);
+
     return Column(
       children: [
         Expanded(
@@ -158,7 +169,7 @@ class TickerLine extends StatelessWidget {
                   }
                 : null,
             yLabelFormatter: (value) =>
-                fmtCompactNativeCurrency(value, nativeCurrency),
+                fmtNativePriceAxis(value, nativeCurrency, priceRange),
             tooltipRowLabel: (PlotMark mark) =>
                 tooltipTextAt(mark.index, tooltipFormatter),
             curveLines: settings.curveLines,

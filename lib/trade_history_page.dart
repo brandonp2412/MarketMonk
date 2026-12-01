@@ -424,8 +424,8 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                   color: unrealizedPL == null
                                       ? null
                                       : unrealizedPL >= 0
-                                          ? Colors.green
-                                          : Colors.redAccent,
+                                          ? financialGainColor(context)
+                                          : financialLossColor(context),
                                 ),
                               ],
                               if (realizedToday != null)
@@ -436,8 +436,8 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                   value:
                                       '${realizedToday >= 0 ? '+' : ''}${fmtCurrency(realizedToday)}',
                                   color: realizedToday >= 0
-                                      ? Colors.green
-                                      : Colors.redAccent,
+                                      ? financialGainColor(context)
+                                      : financialLossColor(context),
                                 ),
                               if (trades.any(
                                 (trade) => trade.realizedPL != 0,
@@ -452,8 +452,8 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                   color: switch (true) {
                                     _ when totalRealizedUsd == null => null,
                                     _ when totalRealizedUsd >= 0 =>
-                                      Colors.green,
-                                    _ => Colors.redAccent,
+                                      financialGainColor(context),
+                                    _ => financialLossColor(context),
                                   },
                                 ),
                               ],
@@ -466,8 +466,9 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
                                       : '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}',
                                   color: switch (true) {
                                     _ when totalGain == null => null,
-                                    _ when totalGain >= 0 => Colors.green,
-                                    _ => Colors.redAccent,
+                                    _ when totalGain >= 0 =>
+                                      financialGainColor(context),
+                                    _ => financialLossColor(context),
                                   },
                                 ),
                             ],
@@ -725,11 +726,13 @@ class _TradeTile extends StatelessWidget {
                 )
               : CircleAvatar(
                   backgroundColor: isBuy
-                      ? Colors.green.withValues(alpha: 0.15)
-                      : Colors.red.withValues(alpha: 0.15),
+                      ? financialGainColor(context).withValues(alpha: 0.15)
+                      : financialLossColor(context).withValues(alpha: 0.15),
                   child: Icon(
                     isBuy ? Icons.arrow_downward : Icons.arrow_upward,
-                    color: isBuy ? Colors.green : Colors.redAccent,
+                    color: isBuy
+                        ? financialGainColor(context)
+                        : financialLossColor(context),
                     size: 18,
                   ),
                 ),
@@ -737,7 +740,9 @@ class _TradeTile extends StatelessWidget {
         title: Text(
           isBuy ? context.l10n.text('BUY') : context.l10n.text('SELL'),
           style: TextStyle(
-            color: isBuy ? Colors.green : Colors.redAccent,
+            color: isBuy
+                ? financialGainColor(context)
+                : financialLossColor(context),
             fontSize: 13,
           ),
         ),
@@ -758,8 +763,8 @@ class _TradeTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       color: trade.realizedPL >= 0
-                          ? Colors.green
-                          : Colors.redAccent,
+                          ? financialGainColor(context)
+                          : financialLossColor(context),
                     ),
                   ),
               ],

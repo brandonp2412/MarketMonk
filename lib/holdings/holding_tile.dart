@@ -49,7 +49,9 @@ class _SymbolTile extends StatelessWidget {
                 (changePct ?? 0) >= 0
                     ? Icons.arrow_upward
                     : Icons.arrow_downward,
-                color: (changePct ?? 0) >= 0 ? Colors.green : Colors.redAccent,
+                color: (changePct ?? 0) >= 0
+                    ? financialGainColor(context)
+                    : financialLossColor(context),
               )
             : const Icon(Icons.history, color: Colors.grey),
       );
@@ -69,7 +71,9 @@ class _SymbolTile extends StatelessWidget {
                   ? '—'
                   : '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%',
               style: TextStyle(
-                color: (changePct ?? 0) >= 0 ? Colors.green : Colors.redAccent,
+                color: (changePct ?? 0) >= 0
+                    ? financialGainColor(context)
+                    : financialLossColor(context),
                 fontSize: 13,
               ),
             )

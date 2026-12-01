@@ -41,7 +41,8 @@ extension _ChartStockSummary on ChartsPageState {
       candles.first.close.value,
       candles.last.close.value,
     );
-    final color = pct >= 0 ? Colors.green : Colors.redAccent;
+    final color =
+        pct >= 0 ? financialGainColor(context) : financialLossColor(context);
     final symbol = _selectedSymbol ?? '';
     final dollarChange =
         (candles.last.close.value - candles.first.close.value) / _centDivisor;

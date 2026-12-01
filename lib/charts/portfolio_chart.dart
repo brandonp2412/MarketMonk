@@ -1005,14 +1005,14 @@ extension _ChartPortfolioView on ChartsPageState {
               !hasHistory || !percent.isFinite || percent.abs() < 0.005
                   ? neutralColor
                   : percent > 0
-                      ? Colors.green
-                      : Colors.redAccent;
+                      ? financialGainColor(context)
+                      : financialLossColor(context);
           final changeColor =
               !hasHistory || !gain.isFinite || gain.abs() < 0.005
                   ? neutralColor
                   : gain > 0
-                      ? Colors.green
-                      : Colors.redAccent;
+                      ? financialGainColor(context)
+                      : financialLossColor(context);
           final totalValue = currentValue;
 
           return Padding(
@@ -1178,13 +1178,13 @@ extension _ChartPortfolioView on ChartsPageState {
     final returnColor = !hasHistory || !pct.isFinite || displayPct == 0
         ? neutralColor
         : displayPct > 0
-            ? Colors.green
-            : Colors.redAccent;
+            ? financialGainColor(context)
+            : financialLossColor(context);
     final changeColor = !hasHistory || !change.isFinite || change.abs() < 0.005
         ? neutralColor
         : change > 0
-            ? Colors.green
-            : Colors.redAccent;
+            ? financialGainColor(context)
+            : financialLossColor(context);
     final isHidden = outsidePeriod ||
         (holdingsOnly
             ? _accountingValueAccount != accountName

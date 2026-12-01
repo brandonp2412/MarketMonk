@@ -202,7 +202,8 @@ class _DesktopReturnRow extends StatelessWidget {
     final theme = Theme.of(context);
     final change = periodReturn?.percent ?? double.nan;
     final positive = change >= 0;
-    final color = positive ? Colors.green : Colors.redAccent;
+    final color =
+        positive ? financialGainColor(context) : financialLossColor(context);
     final pnl = periodReturn?.gain ?? double.nan;
 
     return DesktopContextMenu(
@@ -239,7 +240,9 @@ class _DesktopReturnRow extends StatelessWidget {
                           ? (pnl >= 0 ? '+' : '') + fmtCurrency(pnl)
                           : 'Unavailable',
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: pnl >= 0 ? Colors.green : Colors.redAccent,
+                        color: pnl >= 0
+                            ? financialGainColor(context)
+                            : financialLossColor(context),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -380,7 +383,9 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gainColor = totalGain >= 0 ? Colors.green : Colors.redAccent;
+    final gainColor = totalGain >= 0
+        ? financialGainColor(context)
+        : financialLossColor(context);
     final settings = context.watch<SettingsState>();
     return Card(
       child: Padding(
@@ -513,8 +518,8 @@ class _LegendTile extends StatelessWidget {
                 color: !changePct.isFinite
                     ? Theme.of(context).colorScheme.onSurfaceVariant
                     : changePct >= 0
-                        ? Colors.green
-                        : Colors.redAccent,
+                        ? financialGainColor(context)
+                        : financialLossColor(context),
               ),
         ),
         trailing: Column(
@@ -535,8 +540,8 @@ class _LegendTile extends StatelessWidget {
                     color: switch (true) {
                       _ when !changeGain.isFinite =>
                         Theme.of(context).colorScheme.onSurfaceVariant,
-                      _ when changeGain >= 0 => Colors.green,
-                      _ => Colors.redAccent,
+                      _ when changeGain >= 0 => financialGainColor(context),
+                      _ => financialLossColor(context),
                     },
                   ),
             ),

@@ -80,7 +80,9 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
 
   Color? _gainColor(double? value) {
     if (value == null) return null;
-    return value >= 0 ? Colors.green : Colors.redAccent;
+    return value >= 0
+        ? financialGainColor(context)
+        : financialLossColor(context);
   }
 
   String _tradeCopyText(Trade trade) =>
@@ -274,7 +276,8 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
 
   DataRow _tradeRow(BuildContext context, Trade trade) {
     final isBuy = trade.tradeType == 'open';
-    final sideColor = isBuy ? Colors.green : Colors.redAccent;
+    final sideColor =
+        isBuy ? financialGainColor(context) : financialLossColor(context);
     final qty = trade.quantity.abs();
     final total = qty * trade.price;
     final theme = Theme.of(context);

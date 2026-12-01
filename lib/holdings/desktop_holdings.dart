@@ -217,8 +217,9 @@ extension _HoldingsDesktopView on HoldingsPageState {
                     '${totalUnrealized >= 0 ? '+' : ''}${fmtCurrency(totalUnrealized)}',
                 detail:
                     '${totalUnrealizedPct >= 0 ? '+' : ''}${totalUnrealizedPct.toStringAsFixed(2)}%',
-                valueColor:
-                    totalUnrealized >= 0 ? Colors.green : Colors.redAccent,
+                valueColor: totalUnrealized >= 0
+                    ? financialGainColor(context)
+                    : financialLossColor(context),
               ),
               _desktopMetric(
                 context,
@@ -229,12 +230,12 @@ extension _HoldingsDesktopView on HoldingsPageState {
                     children: [
                       TextSpan(
                         text: '$winners positive',
-                        style: const TextStyle(color: Colors.green),
+                        style: TextStyle(color: financialGainColor(context)),
                       ),
                       const TextSpan(text: ' · '),
                       TextSpan(
                         text: '${open.length - winners} negative',
-                        style: const TextStyle(color: Colors.redAccent),
+                        style: TextStyle(color: financialLossColor(context)),
                       ),
                     ],
                   ),
@@ -462,13 +463,14 @@ extension _HoldingsDesktopView on HoldingsPageState {
                                         _ when isClosed =>
                                           theme.colorScheme.onSurfaceVariant,
                                         _ when (returnPct ?? 0) >= 0 =>
-                                          Colors.green,
-                                        _ => Colors.redAccent,
+                                          financialGainColor(context),
+                                        _ => financialLossColor(context),
                                       };
                                       final pnlColor = switch (true) {
                                         _ when pnl == null => null,
-                                        _ when pnl >= 0 => Colors.green,
-                                        _ => Colors.redAccent,
+                                        _ when pnl >= 0 =>
+                                          financialGainColor(context),
+                                        _ => financialLossColor(context),
                                       };
 
                                       return DataRow(

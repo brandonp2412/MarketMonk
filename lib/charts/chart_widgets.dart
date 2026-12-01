@@ -269,8 +269,9 @@ class FavoriteChartCard extends StatelessWidget {
                               visibleCandles.first.close,
                             )
                           : null;
-                      final changeColor =
-                          (pct ?? 0) >= 0 ? Colors.green : Colors.redAccent;
+                      final changeColor = (pct ?? 0) >= 0
+                          ? financialGainColor(context)
+                          : financialLossColor(context);
                       return SizedBox(
                         height: _valueHeight,
                         child: Column(

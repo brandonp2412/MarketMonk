@@ -725,8 +725,8 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                 valueColor: gain == null
                     ? null
                     : gain >= 0
-                        ? Colors.green
-                        : Colors.redAccent,
+                        ? financialGainColor(context)
+                        : financialLossColor(context),
                 icon: Icons.trending_up_rounded,
               ),
               _DesktopPortfolioMetric(

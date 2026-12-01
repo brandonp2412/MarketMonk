@@ -110,14 +110,7 @@ class MyApp extends StatelessWidget {
         theme: ThemeData(
           colorScheme: settings.systemColors
               ? lightDynamic
-              : ColorScheme.fromSeed(seedColor: settings.seedColor).copyWith(
-                  primary: settings.seedColor == defaultSeedColor
-                      ? defaultSeedColor
-                      : null,
-                  onPrimary: settings.seedColor == defaultSeedColor
-                      ? Colors.black
-                      : null,
-                ),
+              : ColorScheme.fromSeed(seedColor: settings.seedColor),
           useMaterial3: true,
           sliderTheme: const SliderThemeData(
             trackHeight: 3,

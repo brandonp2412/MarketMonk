@@ -19,3 +19,14 @@ void toast(BuildContext context, String message, [SnackBarAction? action]) {
     ),
   );
 }
+
+/// Semantic financial colors remain legible against the light scheme.
+Color financialGainColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.light
+        ? const Color(0xFF247333)
+        : Colors.green;
+
+Color financialLossColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.light
+        ? const Color(0xFFB3261E)
+        : Colors.redAccent;

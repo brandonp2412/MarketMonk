@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
@@ -345,4 +346,26 @@ String nativeCurrencySymbol(String nativeCurrency) =>
 double safePercentChange(double oldValue, double newValue) {
   if (oldValue == 0) return 0;
   return ((newValue - oldValue) / oldValue) * 100;
+}
+
+/// Keep narrow price ranges distinct, including sub-cent instruments.
+String fmtNativePriceAxis(double value, String nativeCurrency, double range) {
+  if (maskCurrencyAmounts) return '••••';
+  final displayRate = allRatesFromUsd[currency.currencyName ?? 'USD'];
+  if (displayRate == null || !displayRate.isFinite || displayRate <= 0) {
+    return '—';
+  }
+  final conversion = displayRate / requireUsdRate(nativeCurrency);
+  final displayValue = value * conversion;
+  final step = range.abs() * conversion / 4;
+  if (step >= math.max(1, displayValue.abs() / 100)) {
+    return fmtCompactNativeCurrency(value, nativeCurrency);
+  }
+  final digits =
+      step > 0 ? (-math.log(step) / math.ln10).ceil().clamp(2, 12) : 2;
+  return NumberFormat.currency(
+    name: currency.currencyName,
+    symbol: currency.currencySymbol,
+    decimalDigits: digits,
+  ).format(displayValue);
 }
