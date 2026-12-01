@@ -39,14 +39,36 @@ const _assets = <(String, String, double, double, double)>[
   ('TSLA', 'Tesla Inc.', 280, 254, 12),
 ];
 
+// Synthetic, reproducible price paths: a shared market factor and independent
+// asset moves. Bridge the random walks to the fixture's specified end prices
+// so the displayed current holdings stay consistent across screenshots.
+final _marketWalk = _randomWalk(4107);
+final _assetWalks = [
+  for (var a = 0; a < _assets.length; a++) _randomWalk(5309 + a * 137),
+];
+
+List<double> _randomWalk(int seed) {
+  final random = math.Random(seed);
+  final values = <double>[0];
+  for (var day = 1; day <= 420; day++) {
+    final shock = (random.nextDouble() + random.nextDouble() - 1) *
+        (random.nextDouble() < 0.045 ? 3 : 1);
+    values.add(values.last + shock);
+  }
+  final end = values.last;
+  return [
+    for (var day = 0; day <= 420; day++) values[day] - end * day / 420,
+  ];
+}
+
 double _price(int asset, int day) {
   final (_, _, start, end, _) = _assets[asset];
   final progress = day / 420;
-  final wave = math.sin(day / 17 + asset) * 0.035 +
-      math.sin(day / 5 + asset * 2) * 0.014;
-  final dip = math.exp(-math.pow((day - 265) / 23, 2)) * 0.08;
-  return (start + (end - start) * progress) *
-      (1 + (wave - dip) * math.sin(math.pi * progress));
+  final market = _marketWalk[day] * 0.019;
+  final individual =
+      _assetWalks[asset][day] * (asset == 1 || asset == 6 ? 0.032 : 0.018);
+  return start *
+      math.exp(math.log(end / start) * progress + market + individual);
 }
 
 List<CandlesCompanion> get mockCandles => [
@@ -55,9 +77,13 @@ List<CandlesCompanion> get mockCandles => [
           CandlesCompanion.insert(
             symbol: _assets[a].$1,
             date: _mockToday.subtract(Duration(days: 420 - day)),
-            open: Value(_price(a, day) * 0.993),
-            high: Value(_price(a, day) * 1.012),
-            low: Value(_price(a, day) * 0.986),
+            open: Value(_price(a, math.max(0, day - 1))),
+            high: Value(
+              math.max(_price(a, day), _price(a, math.max(0, day - 1))) * 1.007,
+            ),
+            low: Value(
+              math.min(_price(a, day), _price(a, math.max(0, day - 1))) * 0.993,
+            ),
             close: Value(_price(a, day)),
             adjClose: Value(_price(a, day)),
             volume: Value(1800000 + day * 1300),
@@ -238,6 +264,16 @@ Future<void> generateScreenshot({
           isTrue,
           reason:
               'The README chart screenshot must contain a visible data series.',
+        );
+      }
+
+      for (final chart in tester.widgetList<MarketLineChart>(
+        find.byType(MarketLineChart),
+      )) {
+        expect(
+          chart.curveLines,
+          isFalse,
+          reason: 'Screenshot charts must use straight segments.',
         );
       }
 
