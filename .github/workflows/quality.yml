@@ -53,6 +53,15 @@ jobs:
       - name: Test finance Worker
         run: node --test tool/test_finance_worker.mjs
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Test Go server
+        working-directory: server
+        run: go test ./...
+
       - name: Analyze
         run: flutter/bin/flutter analyze --no-fatal-infos
 

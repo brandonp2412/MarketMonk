@@ -714,6 +714,9 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, m)
 }
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "serve-web" {
+		log.Fatal(servePreview(os.Args[2:]))
+	}
 	c, e := loadConfig()
 	if e != nil {
 		log.Fatal(e)

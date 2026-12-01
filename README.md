@@ -68,7 +68,7 @@ sessions running from this repository.
 
 For a functional local web preview, build with
 `./flutter/bin/flutter build web` and serve it using
-`python3 tool/serve_web.py --port 8765`. Open
+`(cd server && go run . serve-web --port 8765)`. Open
 [http://localhost:8765/](http://localhost:8765/).
 Flutter's standalone Chrome/web-server preview does not implement the
 same-origin finance or IBKR API routes. For IBKR, also provide the explicitly
