@@ -1,6 +1,6 @@
 # MarketMonk IBKR proxy
 
-This directory contains a standalone, read-only bridge between MarketMonk and Interactive Brokers.
+This directory contains a standalone Go, read-only bridge between MarketMonk and Interactive Brokers.
 
 The HTTP interface consumed by MarketMonk is the same for both supported backends:
 
@@ -9,6 +9,8 @@ The HTTP interface consumed by MarketMonk is the same for both supported backend
 - `GET /v1/historical?symbol=AAPL&years=10`
 - `GET /v1/intraday?symbol=AAPL&days=1`
 - `GET /v1/performance?period=1M`
+- `GET /v1/intraday/portfolio?days=1`
+- `GET /v1/trades?days=3650`
 
 Every request requires `Authorization: Bearer <MARKET_MONK_IBKR_TOKEN>`. The bridge exposes no order endpoint and rejects POST requests.
 
@@ -16,7 +18,7 @@ Every request requires `Authorization: Bearer <MARKET_MONK_IBKR_TOKEN>`. The bri
 
 This is the recommended backend for a normal TWS or IB Gateway installation. Set `IBKR_BACKEND=native`, then point `IBKR_TWS_HOST` and `IBKR_TWS_PORT` at the socket API. IB Gateway live accounts normally use port `4001`; TWS and paper installations can use different ports.
 
-MarketMonk uses `ib_async` only as the transport implementation for IBKR's documented TWS socket protocol. The bridge connects with the library's read-only connection option and only reads managed accounts, account values, and portfolio updates. For defense in depth, enable **Read-Only API** in TWS / IB Gateway itself as well.
+MarketMonk uses [ibapi](https://github.com/scmhub/ibapi) for IBKR's documented TWS socket protocol. The bridge only issues read requests for managed accounts, account values, portfolio updates, contract details and historical bars. For defense in depth, enable **Read-Only API** in TWS / IB Gateway itself as well.
 
 IBKR documents `updatePortfolio` as providing position size, market price, market value, average cost, daily unrealized P/L, and daily realized P/L. Those values are normalized into MarketMonk's existing `/v1/portfolio` response.
 
@@ -31,7 +33,7 @@ Official IBKR documentation:
 - https://interactivebrokers.github.io/tws-api/historical_data.html
 - https://interactivebrokers.github.io/tws-api/historical_limitations.html
 
-The Python dependency is pinned in `requirements.txt`.
+The Go dependencies are pinned in `go.mod` and `go.sum`.
 
 ## Client Portal backend
 
@@ -56,23 +58,14 @@ Official IBKR documentation:
 
 ## Run
 
-Install uv, then create a virtual environment and install the pinned dependency:
+Build the standalone executable (no Python runtime or CGO required):
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv venv
-uv pip install --python venv/bin/python -r requirements.txt
+cd server
+CGO_ENABLED=0 go build -trimpath -o market-monk-ibkr .
+# Raspberry Pi (64-bit), from another Linux machine:
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o market-monk-ibkr .
 ```
-
-When deploying the example systemd unit under `/opt/market-monk-ibkr`, make the virtualenv readable by its dedicated service account after installing or copying dependencies:
-
-```bash
-sudo chown -R root:market-monk-ibkr /opt/market-monk-ibkr/venv
-sudo chmod -R o-rwx /opt/market-monk-ibkr/venv
-sudo chmod -R g+rX /opt/market-monk-ibkr/venv
-```
-
-This step matters if deployment tools preserve a different source group or a restrictive umask; otherwise the service can appear healthy until its first restart and then fail while importing dependencies.
 
 Copy `ibkr-proxy.env.example` to a protected environment file, set a random `MARKET_MONK_IBKR_TOKEN` of at least 32 characters, and configure the backend. `IBKR_ACCOUNT_ID` is optional when the Gateway exposes exactly one account; set it when the username can see multiple accounts.
 
@@ -82,7 +75,7 @@ Start the bridge:
 set -a
 . ./ibkr-proxy.env
 set +a
-venv/bin/python ./ibkr_proxy.py
+./market-monk-ibkr
 ```
 
 The default listener is `127.0.0.1:8091`. Put HTTPS or a private VPN in front of it for access from a phone. Do not expose the plain HTTP listener directly to the internet.
@@ -95,7 +88,7 @@ The default listener is `127.0.0.1:8091`. Put HTTPS or a private VPN in front of
 
 `GET /v1/historical?symbol=AAPL&years=10` is available for a current stock position visible to the selected backend. `years` must be from 1 through 10. It returns daily OHLCV bars and the contract currency. The endpoint remains read-only and the service still exposes no order route.
 
-`GET /v1/intraday?symbol=AAPL&days=1` returns regular-hours OHLCV bars with UTC ISO 8601 timestamps, the contract currency, and `interval`. The only accepted `days` values are `1` (the default, one-minute bars) and `5` (15-minute bars over the last week). Both backends restrict this endpoint to current stock positions and use the username's market-data permissions. The native backend requests `formatDate=2` to preserve UTC bar timestamps. The Client Portal backend requests `period=1d&bar=1min` or `period=1w&bar=15min`.
+`GET /v1/intraday?symbol=AAPL&days=1` returns OHLCV bars with UTC ISO 8601 timestamps, the contract currency, and `interval`. The only accepted `days` values are `1` (the default, one-minute bars) and `5` (15-minute bars over the last week). Both backends use the username's market-data permissions. Set `IBKR_INTRADAY_REGULAR_HOURS=true` to exclude extended-hours bars; by default, the checked-in proxy includes extended hours. The native backend requests `formatDate=2` to preserve UTC bar timestamps. The Client Portal backend requests `period=1d&bar=1min` or `period=1w&bar=15min`.
 
 These requests return the currently available history rather than opening a streaming subscription. If the market is closed, the available bars may belong to the preceding trading session. Missing subscriptions or unavailable history produce an error; MarketMonk then tries Yahoo. Deploy the updated proxy to enable this endpoint on an existing installation.
 
@@ -104,14 +97,13 @@ Intraday API references:
 - https://www.interactivebrokers.com/docs/tws-api/doc/market-data-historical/historical-bars/requesting-historical-bars
 - https://www.interactivebrokers.com/docs/web-api/v1/endpoints/market-data/historical-market-data
 
-`GET /v1/performance?period=1Y` returns PortfolioAnalyst NAV plus cumulative TWR data through the Client Portal Gateway, including when the main portfolio backend is native TWS. The proxy accepts `12M` as a compatibility alias for `1Y`.
+`GET /v1/performance?period=1Y` returns NAV plus cumulative TWR data via native Flex reporting or the configured Client Portal Gateway. The proxy accepts `12M` as a compatibility alias for `1Y`.
 
 ## systemd
 
 `market-monk-ibkr.service` is an example hardened unit. It expects:
 
-- application: `/opt/market-monk-ibkr/ibkr_proxy.py`
-- virtualenv: `/opt/market-monk-ibkr/venv`
+- application: `/opt/market-monk-ibkr/market-monk-ibkr`
 - environment: `/etc/market-monk-ibkr.env`
 - unprivileged account: `market-monk-ibkr`
 
@@ -119,9 +111,31 @@ Intraday API references:
 
 ```bash
 cd server
-python3 -m unittest -v test_ibkr_proxy.py
+go test -race ./...
+go vet ./...
 ```
 
 Native TWS requests share a connection lock for the full connect/read/disconnect cycle. This prevents overlapping portfolio and historical requests from opening simultaneous connections with the configured client ID, which TWS rejects with error 326.
 
 `GET /v1/intraday/portfolio?days=1|5` returns `series` for all held stocks plus per-symbol `errors`. It shares one native TWS session, or one Client Portal account/positions lookup, across the batch. Authentication and range validation match `/v1/intraday`; individual endpoints remain available for stock charts and older app versions.
+
+
+## Persistent cache and migration
+
+When `MARKET_MONK_IBKR_STATE_DIR` and `IBKR_ACCOUNT_ID` are configured, the proxy reuses the existing per-account SQLite response cache (`marketmonk-proxy-cache.sqlite3`) for daily history and trades. Historical cache entries are refreshed after 15 minutes during US market hours or six hours otherwise, with a seven-day stale grace. Trades refresh after two minutes during market hours or 30 minutes otherwise, with bounded stale grace. Live native portfolio and intraday data are not stored in this cache. Existing `refresh=1` warmer requests remain supported. Flex performance reporting reads and updates the existing `ibkr-state.sqlite3` cache.
+
+## Independent Flex reporting
+
+Set `IBKR_FLEX_TOKEN_FILE`, `IBKR_FLEX_QUERY_ID`, `IBKR_FLEX_TRADES_QUERY_ID`, `IBKR_ACCOUNT_ID` and `MARKET_MONK_IBKR_STATE_DIR` to enable native Flex reports. Keep the token in a protected MarketMonk-owned file. Set `IBKR_BASE_CURRENCY` to your account base currency. Optional `IBKR_FLEX_TRADES_START_DATE` limits the requested historical range, and `IBKR_FLEX_TRADES_CACHE_FILE` selects the compatible existing JSON cache. `MARKET_MONK_IBKR_PERFORMANCE_SOURCE=flex` selects Flex; `client_portal` selects the Web API.
+
+The Go executable fetches and parses Flex XML itself; there are no subprocess adapters or LumiBot/Python requirements. It preserves the existing response, performance and execution caches. One linked-account performance report refreshes all six supported periods in one SQLite transaction, refusing to overwrite newer dated history.
+
+Scheduled jobs:
+
+- `market-monk-ibkr refresh-performance`: fetch and cache linked-account NAV and TWR.
+- `market-monk-ibkr warm-history`: refresh trades and historical charts through the local authenticated API.
+- `market-monk-ibkr refresh-trades [days]`: refresh the account's Flex execution cache directly (default 3650).
+
+For migration, retain the existing state directory and cache files, replace the external helper configuration with the Flex settings above, and set `IBKR_INTRADAY_REGULAR_HOURS=true` if retaining the November 2026 deployed service's candle policy.
+
+IBKR reference: https://www.interactivebrokers.com/campus/ibkr-api-page/flex-web-service/
