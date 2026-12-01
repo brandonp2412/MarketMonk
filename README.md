@@ -28,6 +28,8 @@ MarketMonk helps you follow stock prices, track your holdings, and see how your 
 - 🏦 Connect an optional read-only Interactive Brokers portfolio source
 - ⚙️ Choose your chart settings, currencies, and dashboard layout
 
+# Screenshots
+
 <p align="center">
     <img alt="MarketMonk portfolio performance chart" src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" height="700"/>
     <img alt="MarketMonk portfolio allocation" src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" height="700"/>
