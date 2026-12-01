@@ -746,9 +746,16 @@ class _TradeTile extends StatelessWidget {
             fontSize: 13,
           ),
         ),
-        subtitle: Text(
-          '${qty.toStringAsFixed(4)} @ ${fmtTradeNative(trade, trade.price)}  ·  $dateStr',
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+                '${qty.toStringAsFixed(4)} @ ${fmtTradeNative(trade, trade.price)}'),
+            Text(dateStr),
+          ],
         ),
+        isThreeLine: true,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -92,6 +92,12 @@ void main() {
         );
     expect((tile(firstTile).leading as SizedBox).width, 40);
     expect((tile(firstTile).leading as SizedBox).height, 40);
+    expect(tile(firstTile).isThreeLine, isTrue);
+    expect(tile(firstTile).subtitle, isA<Column>());
+    final subtitle = tile(firstTile).subtitle! as Column;
+    expect(subtitle.children, hasLength(2));
+    expect((subtitle.children.last as Text).data,
+        matches(r'^\d{2} [A-Za-z]{3} \d{4}$'));
 
     await tester.tap(firstTile);
     await tester.pumpAndSettle();
