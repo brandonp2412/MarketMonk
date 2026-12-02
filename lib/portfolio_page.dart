@@ -746,16 +746,18 @@ class PortfolioPageState extends State<PortfolioPage>
     final displayRate =
         allRatesFromUsd[context.watch<SettingsState>().displayCurrency] ??
             double.nan;
-    final resolvedAllocation =
-        positions.isEmpty && netLiquidation == null && cashUsd == null
-            ? <PortfolioAllocation>[]
-            : intraday
-                ? _intradayAllocationAt(positions, cutoff)
-                : _allocationAt(
-                    positions,
-                    _period,
-                    cashValueUsd: _returnCutoff == null ? cashUsd : null,
-                  );
+    final resolvedAllocation = switch (true) {
+      _ when positions.isEmpty && netLiquidation == null && cashUsd == null =>
+        <PortfolioAllocation>[],
+      _ => switch (true) {
+          _ when intraday => _intradayAllocationAt(positions, cutoff),
+          _ => _allocationAt(
+              positions,
+              _period,
+              cashValueUsd: _returnCutoff == null ? cashUsd : null,
+            )
+        }
+    };
     final historyPending = resolvedAllocation == null;
     if (historyPending) {
       final missingPeriod = _period;
@@ -840,19 +842,24 @@ class PortfolioPageState extends State<PortfolioPage>
     final cashBasisUsd = (manualReturn?.basis ?? double.nan) / displayRate;
     final baseBasis = recordedReturn?.basis ??
         localHistoricalReturn?.basis ??
-        (cutoff == null && cashOutSummary == null
-            ? openBasisUsd
-            : baseGainPct == 0
-                ? (navUsd ?? totalValue + (cashUsd ?? 0)) - baseGain
-                : baseGain / (baseGainPct / 100));
+        (switch (true) {
+          _ when cutoff == null && cashOutSummary == null => openBasisUsd,
+          _ => baseGainPct == 0
+              ? (navUsd ?? totalValue + (cashUsd ?? 0)) - baseGain
+              : baseGain / (baseGainPct / 100)
+        });
     final onlyCash =
         positions.isEmpty && netLiquidation == null && cashUsd == null;
-    final totalGain =
-        hasManualCash ? (onlyCash ? 0 : baseGain) + cashGainUsd : baseGain;
+    final totalGain = switch (true) {
+      _ when hasManualCash => (onlyCash ? 0 : baseGain) + cashGainUsd,
+      _ => baseGain
+    };
     final basis = (onlyCash ? 0 : baseBasis) + cashBasisUsd;
-    final totalGainPct = hasManualCash
-        ? (basis > 0 ? totalGain / basis * 100 : double.nan)
-        : baseGainPct;
+    final totalGainPct = switch (true) {
+      _ when hasManualCash =>
+        (basis > 0 ? totalGain / basis * 100 : double.nan),
+      _ => baseGainPct
+    };
     final allocationTotal = allocation.fold<double>(
       0,
       (sum, holding) => sum + holding.value,

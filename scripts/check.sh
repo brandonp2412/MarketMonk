@@ -21,6 +21,7 @@ dart fix --apply
 
 echo "== analyzing =="
 flutter analyze lib test
+flutter/bin/dart run dart_code_linter:metrics analyze --fatal-style lib test integration_test tool
 
 echo "== testing =="
 flutter test

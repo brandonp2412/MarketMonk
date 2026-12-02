@@ -237,11 +237,12 @@ Future<PortfolioHistory> loadPortfolioHistory({
     if (portfolioInception(performance) case final inception?) inception,
     ...trades.map((trade) => trade.tradeDate),
   ];
-  final from = starts.isEmpty
-      ? today.subtract(defaultMarketCandleLookback)
-      : starts
-          .reduce((a, b) => a.isBefore(b) ? a : b)
-          .subtract(const Duration(days: 7));
+  final from = switch (true) {
+    _ when starts.isEmpty => today.subtract(defaultMarketCandleLookback),
+    _ => starts
+        .reduce((a, b) => a.isBefore(b) ? a : b)
+        .subtract(const Duration(days: 7))
+  };
   final dates = <DateTime>{
     if (portfolioInception(performance) case final inception?) inception,
     // Preserve legacy valuation dates for other consumers of PortfolioHistory.

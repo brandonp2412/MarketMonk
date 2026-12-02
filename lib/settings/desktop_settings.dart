@@ -296,14 +296,15 @@ extension _DesktopSettingsView on _SettingsPageState {
             contentPadding: EdgeInsets.zero,
             onTap:
                 settings.syncInProgress ? null : () => _syncAllTickers(context),
-            leading: settings.syncInProgress
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    settings.syncFailed > 0 ? Icons.sync_problem : Icons.sync,
-                  ),
+            leading: switch (true) {
+              _ when settings.syncInProgress => const SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              _ => Icon(
+                  settings.syncFailed > 0 ? Icons.sync_problem : Icons.sync,
+                )
+            },
             title: Text(context.l10n.text('Sync')),
             subtitle: Text(
               switch (true) {

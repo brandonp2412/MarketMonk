@@ -44,10 +44,11 @@ class _MarketLineTooltipPainter extends CustomPainter {
       );
     }
     final candleRows = candleTooltipRows?.call(index);
-    final title = candleRows == null
-        ? null
-        : candleTooltipTitle?.call(index) ??
-            (marks.first.label.isEmpty ? null : marks.first.label);
+    final title = switch (true) {
+      _ when candleRows == null => null,
+      _ => candleTooltipTitle?.call(index) ??
+          (marks.first.label.isEmpty ? null : marks.first.label)
+    };
     _drawMarketTooltip(
       canvas,
       anchor: Offset(

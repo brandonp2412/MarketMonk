@@ -287,13 +287,15 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               profile: 'Combined',
               onRefresh: _refresh,
               child: Center(
-                child: snapshot.connectionState != ConnectionState.done
-                    ? const CircularProgressIndicator()
-                    : Text(
-                        snapshot.hasError
-                            ? 'Couldn’t load portfolio'
-                            : 'No visible accounts',
-                      ),
+                child: switch (true) {
+                  _ when snapshot.connectionState != ConnectionState.done =>
+                    const CircularProgressIndicator(),
+                  _ => Text(
+                      snapshot.hasError
+                          ? 'Couldn’t load portfolio'
+                          : 'No visible accounts',
+                    )
+                },
               ),
             );
           }
@@ -363,30 +365,32 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                   netLiquidation: portfolio.netLiquidation,
                   netLiquidationUsd: portfolio.netLiquidationUsd,
                 );
-            final items = cutoff != null && account == null
-                ? null
-                : cutoff == null
-                    ? portfolioAllocationAt(
-                        positions: portfolio.positions,
-                        cashValueUsd: cashUsd,
-                        trades: const [],
-                        candles: const {},
-                        date: null,
-                      )
-                    : account!.performance != null &&
-                            portfolioInception(account.performance) != null &&
-                            temporalFxDay(cutoff).isBefore(
-                              temporalFxDay(
-                                portfolioInception(account.performance)!,
-                              ),
-                            )
-                        ? <PortfolioAllocation>[]
-                        : account.history.allocationAt(
-                            positions: portfolio.positions,
-                            date: cutoff,
-                            performance: account.performance,
-                            currentCashUsd: cashUsd,
-                          );
+            final items = switch (true) {
+              _ when cutoff != null && account == null => null,
+              _ => switch (true) {
+                  _ when cutoff == null => portfolioAllocationAt(
+                      positions: portfolio.positions,
+                      cashValueUsd: cashUsd,
+                      trades: const [],
+                      candles: const {},
+                      date: null,
+                    ),
+                  _ => account!.performance != null &&
+                          portfolioInception(account.performance) != null &&
+                          temporalFxDay(cutoff).isBefore(
+                            temporalFxDay(
+                              portfolioInception(account.performance)!,
+                            ),
+                          )
+                      ? <PortfolioAllocation>[]
+                      : account.history.allocationAt(
+                          positions: portfolio.positions,
+                          date: cutoff,
+                          performance: account.performance,
+                          currentCashUsd: cashUsd,
+                        )
+                }
+            };
             if (cutoff == null &&
                 items != null &&
                 cashUsd != null &&
@@ -626,27 +630,28 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     void select(int? index) => setState(() {
           _selectedSymbol = index == null ? null : rows[index].symbol;
         });
-    final chart = rows.isEmpty
-        ? (total != null && total > 0 || historyPending
-            ? const SizedBox.shrink()
-            : const Center(child: Text('No holdings on this date')))
-        : MarketDonutChart(
-            slices: [
-              for (var i = 0; i < rows.length; i++)
-                MarketDonutSlice(
-                  value: rows[i].value,
-                  color: colors[i],
-                  label: rows[i].symbol.startsWith('cash:')
-                      ? rows[i].name
-                      : rows[i].symbol,
-                ),
-            ],
-            selectedIndex: selected < 0 ? null : selected,
-            onSelectionChanged: select,
-            centerSpaceRadius: 55,
-            radius: 60,
-            selectedRadius: 75,
-          );
+    final chart = switch (true) {
+      _ when rows.isEmpty => (total != null && total > 0 || historyPending
+          ? const SizedBox.shrink()
+          : const Center(child: Text('No holdings on this date'))),
+      _ => MarketDonutChart(
+          slices: [
+            for (var i = 0; i < rows.length; i++)
+              MarketDonutSlice(
+                value: rows[i].value,
+                color: colors[i],
+                label: rows[i].symbol.startsWith('cash:')
+                    ? rows[i].name
+                    : rows[i].symbol,
+              ),
+          ],
+          selectedIndex: selected < 0 ? null : selected,
+          onSelectionChanged: select,
+          centerSpaceRadius: 55,
+          radius: 60,
+          selectedRadius: 75,
+        )
+    };
     final allocation = rows.fold<double>(0, (sum, row) => sum + row.value);
     Widget holding(BuildContext context, int index) {
       final row = rows[index];
@@ -715,18 +720,18 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               _DesktopPortfolioMetric(
                 label: context.l10n
                     .text(cutoff == null ? 'Unrealized P/L' : 'Total P/L'),
-                value: historyPending
-                    ? '—'
-                    : gain == null
-                        ? 'Unavailable'
-                        : fmtCurrency(gain),
+                value: switch (true) {
+                  _ when historyPending => '—',
+                  _ => gain == null ? 'Unavailable' : fmtCurrency(gain)
+                },
                 detail:
                     gainPct.isFinite ? '${gainPct.toStringAsFixed(2)}%' : null,
-                valueColor: gain == null
-                    ? null
-                    : gain >= 0
-                        ? financialGainColor(context)
-                        : financialLossColor(context),
+                valueColor: switch (true) {
+                  _ when gain == null => null,
+                  _ => gain >= 0
+                      ? financialGainColor(context)
+                      : financialLossColor(context)
+                },
                 icon: Icons.trending_up_rounded,
               ),
               _DesktopPortfolioMetric(

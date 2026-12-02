@@ -260,12 +260,13 @@ class HoldingsPageState extends State<HoldingsPage>
     setState(() {
       _stream = _buildStream();
       _summaries = retained ??
-          (cachedPositions == null
-              ? <SymbolSummary>[]
-              : _summariesFromPositions(
-                  ibkrConfig.enabled ? _ibkrTrades : const <Trade>[],
-                  cachedPositions,
-                ));
+          (switch (true) {
+            _ when cachedPositions == null => <SymbolSummary>[],
+            _ => _summariesFromPositions(
+                ibkrConfig.enabled ? _ibkrTrades : const <Trade>[],
+                cachedPositions,
+              )
+          });
       _ibkrPreloadCompleted = cachedPositions != null;
       _preloadError = null;
     });
@@ -653,27 +654,28 @@ class HoldingsPageState extends State<HoldingsPage>
       ],
     );
 
-    final leading = _selecting
-        ? IconButton(
-            key: const Key('holdings-clear-selection-button'),
-            onPressed: _exitSelecting,
-            tooltip: context.l10n.text('Cancel selection'),
-            icon: const Icon(Icons.clear),
-            padding: const EdgeInsets.only(left: 16, right: 8),
-          )
-        : _search.text.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.only(left: 16, right: 8),
-                child: Icon(Icons.search),
-              )
-            : IconButton(
-                onPressed: () {
-                  _search.clear();
-                  _onSearchChanged();
-                },
-                icon: const Icon(Icons.arrow_back),
-                padding: const EdgeInsets.only(left: 16, right: 8),
-              );
+    final leading = switch (true) {
+      _ when _selecting => IconButton(
+          key: const Key('holdings-clear-selection-button'),
+          onPressed: _exitSelecting,
+          tooltip: context.l10n.text('Cancel selection'),
+          icon: const Icon(Icons.clear),
+          padding: const EdgeInsets.only(left: 16, right: 8),
+        ),
+      _ => _search.text.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.only(left: 16, right: 8),
+              child: Icon(Icons.search),
+            )
+          : IconButton(
+              onPressed: () {
+                _search.clear();
+                _onSearchChanged();
+              },
+              icon: const Icon(Icons.arrow_back),
+              padding: const EdgeInsets.only(left: 16, right: 8),
+            )
+    };
 
     if (desktop) {
       final openCount =

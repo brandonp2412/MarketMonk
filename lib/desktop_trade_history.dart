@@ -341,9 +341,11 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
         ),
         DataCell(
           Text(
-            isBuy || trade.realizedPL == 0
-                ? '—'
-                : '${trade.realizedPL >= 0 ? '+' : ''}${fmtTradeNative(trade, trade.realizedPL)}',
+            switch (true) {
+              _ when isBuy || trade.realizedPL == 0 => '—',
+              _ =>
+                '${trade.realizedPL >= 0 ? '+' : ''}${fmtTradeNative(trade, trade.realizedPL)}'
+            },
             style: textStyle?.copyWith(
               color: isBuy || trade.realizedPL == 0
                   ? muted
@@ -440,13 +442,14 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
               _metric(
                 context,
                 context.l10n.text('Avg cost'),
-                position == null
-                    ? '—'
-                    : widget.temporalReturn == null
-                        ? '—'
-                        : fmtCurrency(
-                            widget.temporalReturn!.basis / position.netShares,
-                          ),
+                switch (true) {
+                  _ when position == null => '—',
+                  _ => widget.temporalReturn == null
+                      ? '—'
+                      : fmtCurrency(
+                          widget.temporalReturn!.basis / position.netShares,
+                        )
+                },
               ),
               _metric(
                 context,

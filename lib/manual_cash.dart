@@ -202,11 +202,12 @@ class CashValuation {
       ];
 
   double? rate(String code, DateTime date) {
-    final value = code == 'USD'
-        ? 1.0
-        : cashDay(date) >= cashDay(now)
-            ? allRatesFromUsd[code]
-            : rates[code]?[temporalFxDay(date)];
+    final value = switch (true) {
+      _ when code == 'USD' => 1.0,
+      _ => cashDay(date) >= cashDay(now)
+          ? allRatesFromUsd[code]
+          : rates[code]?[temporalFxDay(date)]
+    };
     return value != null && value.isFinite && value > 0 ? value : null;
   }
 

@@ -152,22 +152,23 @@ class FavoriteChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final stream = isActive && !intraday
-        ? (marketDataDatabase.candles.select()
-              ..where(
-                (candle) =>
-                    candle.symbol.equals(canonicalMarketSymbol(symbol)) &
-                    candle.date.isBiggerThanValue(periodStart),
-              )
-              ..orderBy([
-                (candle) => OrderingTerm(
-                      expression: candle.date,
-                      mode: OrderingMode.desc,
-                    ),
-              ])
-              ..limit(periodDays > 0 ? periodDays : -1))
-            .watch()
-        : const Stream<List<StoredCandle>>.empty();
+    final stream = switch (true) {
+      _ when isActive && !intraday => (marketDataDatabase.candles.select()
+            ..where(
+              (candle) =>
+                  candle.symbol.equals(canonicalMarketSymbol(symbol)) &
+                  candle.date.isBiggerThanValue(periodStart),
+            )
+            ..orderBy([
+              (candle) => OrderingTerm(
+                    expression: candle.date,
+                    mode: OrderingMode.desc,
+                  ),
+            ])
+            ..limit(periodDays > 0 ? periodDays : -1))
+          .watch(),
+      _ => const Stream<List<StoredCandle>>.empty()
+    };
 
     return Semantics(
       key: Key('chart-favorite-$symbol'),
@@ -182,11 +183,12 @@ class FavoriteChartCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           color: selected ? selectionColor.withValues(alpha: 0.10) : null,
           border: Border.all(
-            color: focused
-                ? colorScheme.primary
-                : selected
-                    ? selectionColor
-                    : colorScheme.outline.withValues(alpha: 0.3),
+            color: switch (true) {
+              _ when focused => colorScheme.primary,
+              _ => selected
+                  ? selectionColor
+                  : colorScheme.outline.withValues(alpha: 0.3)
+            },
             width: focused || selected ? 2 : 1,
           ),
         ),

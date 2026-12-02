@@ -471,11 +471,12 @@ extension _ChartPortfolioView on ChartsPageState {
       final closed = lifecycle?.closed == true;
       if (closed && (book == null || !_closedChartOverlaps(lifecycle!)))
         continue;
-      final recorded = book != null && !_usesIntraday
-          ? (closed
-              ? lifecycle!.lifetimePoints
-              : _valuationAccountPoints(accountManager, account))
-          : const <HistoricalValuation>[];
+      final recorded = switch (true) {
+        _ when book != null && !_usesIntraday => (closed
+            ? lifecycle!.lifetimePoints
+            : _valuationAccountPoints(accountManager, account)),
+        _ => const <HistoricalValuation>[]
+      };
       if (recorded.isNotEmpty) bookPoints[account] = recorded;
       final series = recorded.isNotEmpty
           ? _valuationChartPoints(recorded)
@@ -648,16 +649,19 @@ extension _ChartPortfolioView on ChartsPageState {
     final candleTooltipRowsByIndex = <int, List<String>>{};
     for (final entry in visibleSeries.entries) {
       final accountIndex = accounts.indexOf(entry.key);
-      final color = entry.key == _combinedChartKey
-          ? Theme.of(context).colorScheme.primary
-          : _selectedFavorites.contains(entry.key)
-              ? _favoriteColor(entry.key)
-              : accountColors[accountIndex.clamp(0, accountColors.length - 1)];
-      final cashFlows = valuesOnly
-          ? <DateTime, double>{}
-          : entry.key == _combinedChartKey
-              ? _combinedChartFlows(accountManager)
-              : _portfolioCashFlowsByAccount[entry.key] ?? const {};
+      final color = switch (true) {
+        _ when entry.key == _combinedChartKey =>
+          Theme.of(context).colorScheme.primary,
+        _ => _selectedFavorites.contains(entry.key)
+            ? _favoriteColor(entry.key)
+            : accountColors[accountIndex.clamp(0, accountColors.length - 1)]
+      };
+      final cashFlows = switch (true) {
+        _ when valuesOnly => <DateTime, double>{},
+        _ => entry.key == _combinedChartKey
+            ? _combinedChartFlows(accountManager)
+            : _portfolioCashFlowsByAccount[entry.key] ?? const {}
+      };
       final isCombinedReturn =
           entry.key == _combinedChartKey && combinedIsReturn;
       final isPortfolio =
@@ -673,18 +677,18 @@ extension _ChartPortfolioView on ChartsPageState {
             }
           : <DateTime, double>{};
       final recorded = bookPoints[entry.key];
-      final recordedReturns = recorded == null
-          ? <DateTime, double>{}
-          : {
-              for (final p in _valuationTimeline(
-                recorded,
-                lifetime:
-                    _historicalAccount(accountManager, entry.key)?.closed ==
-                        true,
-                grossCapital: !accountManager.ibkrConfigFor(entry.key).enabled,
-              ))
-                p.date: p.basis > 0 ? p.gain / p.basis * 100 : 0.0,
-            };
+      final recordedReturns = switch (true) {
+        _ when recorded == null => <DateTime, double>{},
+        _ => {
+            for (final p in _valuationTimeline(
+              recorded,
+              lifetime:
+                  _historicalAccount(accountManager, entry.key)?.closed == true,
+              grossCapital: !accountManager.ibkrConfigFor(entry.key).enabled,
+            ))
+              p.date: p.basis > 0 ? p.gain / p.basis * 100 : 0.0,
+          }
+      };
       final comparisonValues = [
         for (final point in entry.value)
           if (recordedReturns.containsKey(point.date))
@@ -709,14 +713,15 @@ extension _ChartPortfolioView on ChartsPageState {
           else
             point.value,
       ];
-      final displayValues = scaleForComparison
-          ? recordedReturns.isNotEmpty
-              ? [
-                  for (final point in entry.value)
-                    recordedReturns[point.date] ?? 0.0,
-                ]
-              : scalePortfolioSeriesForComparison(comparisonValues)
-          : entry.value.map((point) => point.value).toList(growable: false);
+      final displayValues = switch (true) {
+        _ when scaleForComparison => recordedReturns.isNotEmpty
+            ? [
+                for (final point in entry.value)
+                  recordedReturns[point.date] ?? 0.0,
+              ]
+            : scalePortfolioSeriesForComparison(comparisonValues),
+        _ => entry.value.map((point) => point.value).toList(growable: false)
+      };
       final baseline = comparisonValues.firstWhere(
         (value) => value.isFinite && value.abs() > 1e-9,
         orElse: () => 0,
@@ -880,9 +885,11 @@ extension _ChartPortfolioView on ChartsPageState {
                       )
                     : fmtCurrency(chartAmount);
                 final dateLabel = date == null ? '' : formatter.format(date);
-                final returnLabel = scaleForComparison
-                    ? '${mark.value >= 0 ? '+' : ''}${mark.value.toStringAsFixed(2)}% · '
-                    : '';
+                final returnLabel = switch (true) {
+                  _ when scaleForComparison =>
+                    '${mark.value >= 0 ? '+' : ''}${mark.value.toStringAsFixed(2)}% · ',
+                  _ => ''
+                };
                 return dateLabel.isEmpty
                     ? '$returnLabel$valueLabel'
                     : '$returnLabel$valueLabel · $dateLabel';
@@ -1001,18 +1008,20 @@ extension _ChartPortfolioView on ChartsPageState {
           final percent = performance?.percent ?? 0.0;
           final gain = performance?.gain ?? 0.0;
           final neutralColor = theme.colorScheme.onSurfaceVariant;
-          final returnColor =
-              !hasHistory || !percent.isFinite || percent.abs() < 0.005
-                  ? neutralColor
-                  : percent > 0
-                      ? financialGainColor(context)
-                      : financialLossColor(context);
-          final changeColor =
-              !hasHistory || !gain.isFinite || gain.abs() < 0.005
-                  ? neutralColor
-                  : gain > 0
-                      ? financialGainColor(context)
-                      : financialLossColor(context);
+          final returnColor = switch (true) {
+            _ when !hasHistory || !percent.isFinite || percent.abs() < 0.005 =>
+              neutralColor,
+            _ => percent > 0
+                ? financialGainColor(context)
+                : financialLossColor(context)
+          };
+          final changeColor = switch (true) {
+            _ when !hasHistory || !gain.isFinite || gain.abs() < 0.005 =>
+              neutralColor,
+            _ => gain > 0
+                ? financialGainColor(context)
+                : financialLossColor(context)
+          };
           final totalValue = currentValue;
 
           return Padding(
@@ -1039,9 +1048,11 @@ extension _ChartPortfolioView on ChartsPageState {
               ),
               title: const Text('Combined'),
               subtitle: Text(
-                hasHistory
-                    ? '${percent > 0 ? '+' : ''}${percent.abs() < 0.005 ? '0.00' : percent.toStringAsFixed(2)}%'
-                    : '—',
+                switch (true) {
+                  _ when hasHistory =>
+                    '${percent > 0 ? '+' : ''}${percent.abs() < 0.005 ? '0.00' : percent.toStringAsFixed(2)}%',
+                  _ => '—'
+                },
                 maxLines: 1,
                 style:
                     theme.textTheme.titleMedium!.copyWith(color: returnColor),
@@ -1062,9 +1073,11 @@ extension _ChartPortfolioView on ChartsPageState {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      hasHistory
-                          ? '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}'
-                          : '—',
+                      switch (true) {
+                        _ when hasHistory =>
+                          '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}',
+                        _ => '—'
+                      },
                       maxLines: 1,
                       style: TextStyle(
                         color: changeColor,
@@ -1155,63 +1168,67 @@ extension _ChartPortfolioView on ChartsPageState {
     final holdingsOnly = recorded.isEmpty &&
         InvestmentAccounting.combinedAccountingIncomplete &&
         !accountManager.ibkrConfigFor(accountName).enabled;
-    final performance = recorded.isNotEmpty
-        ? (closed
-            ? historicalPerformance(
-                recorded,
-                _valuationCurrency,
-                _valuationSpot,
-              )
-            : _valuationPerformance(
-                recorded,
-                grossCapital:
-                    !accountManager.ibkrConfigFor(accountName).enabled,
-              ))
-        : holdingsOnly
-            ? null
-            : _accountSummaryPerformance(accountName, series);
+    final performance = switch (true) {
+      _ when recorded.isNotEmpty => (closed
+          ? historicalPerformance(
+              recorded,
+              _valuationCurrency,
+              _valuationSpot,
+            )
+          : _valuationPerformance(
+              recorded,
+              grossCapital: !accountManager.ibkrConfigFor(accountName).enabled,
+            )),
+      _ => holdingsOnly ? null : _accountSummaryPerformance(accountName, series)
+    };
     final hasHistory = performance != null;
     final pct = performance?.percent ?? 0.0;
     final change = performance?.gain ?? 0.0;
     final displayPct = pct.abs() < 0.005 ? 0.0 : pct;
     final neutralColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final returnColor = !hasHistory || !pct.isFinite || displayPct == 0
-        ? neutralColor
-        : displayPct > 0
-            ? financialGainColor(context)
-            : financialLossColor(context);
-    final changeColor = !hasHistory || !change.isFinite || change.abs() < 0.005
-        ? neutralColor
-        : change > 0
-            ? financialGainColor(context)
-            : financialLossColor(context);
+    final returnColor = switch (true) {
+      _ when !hasHistory || !pct.isFinite || displayPct == 0 => neutralColor,
+      _ => displayPct > 0
+          ? financialGainColor(context)
+          : financialLossColor(context)
+    };
+    final changeColor = switch (true) {
+      _ when !hasHistory || !change.isFinite || change.abs() < 0.005 =>
+        neutralColor,
+      _ =>
+        change > 0 ? financialGainColor(context) : financialLossColor(context)
+    };
     final isHidden = outsidePeriod ||
         (holdingsOnly
             ? _accountingValueAccount != accountName
             : _hiddenAccounts.contains(accountName) ||
                 _accountingValueAccount != null);
-    final summaryValue = recorded.isNotEmpty
-        ? (closed
-                ? historicalCashOut(recorded, _valuationCurrency)
-                : recorded.last.value(_valuationCurrency)) /
-            _valuationSpot
-        : _accountSummaryValueUsd(accountManager, accountName, series);
+    final summaryValue = switch (true) {
+      _ when recorded.isNotEmpty => (closed
+              ? historicalCashOut(recorded, _valuationCurrency)
+              : recorded.last.value(_valuationCurrency)) /
+          _valuationSpot,
+      _ => _accountSummaryValueUsd(accountManager, accountName, series)
+    };
     final theme = Theme.of(context);
     final historical =
         recorded.isEmpty ? _historicalAccountSummaries[accountName] : null;
-    final sourceAmount = historical?.currency == null
-        ? null
-        : maskCurrencyAmounts
-            ? '••••'
-            : NumberFormat.currency(
-                name: historical!.currency,
-                symbol: historical.currency == 'USD'
-                    ? 'US\$'
-                    : historical.currency == 'NZD'
-                        ? 'NZ\$'
-                        : '${historical.currency} ',
-                decimalDigits: 2,
-              ).format(historical.amount);
+    final sourceAmount = switch (true) {
+      _ when historical?.currency == null => null,
+      _ => switch (true) {
+          _ when maskCurrencyAmounts => '••••',
+          _ => NumberFormat.currency(
+              name: historical!.currency,
+              symbol: switch (true) {
+                _ when historical.currency == 'USD' => 'US\$',
+                _ => historical.currency == 'NZD'
+                    ? 'NZ\$'
+                    : '${historical.currency} '
+              },
+              decimalDigits: 2,
+            ).format(historical.amount)
+        }
+    };
 
     Widget returnLabel() => Text(
           (switch (true) {
@@ -1233,13 +1250,14 @@ extension _ChartPortfolioView on ChartsPageState {
         );
 
     final valueText = Text(
-      closed && hasHistory
-          ? (change >= 0 ? '+' : '') + fmtCurrency(change)
-          : historical != null
-              ? (sourceAmount ?? 'Closed')
-              : summaryValue == null
-                  ? '—'
-                  : fmtCurrency(summaryValue),
+      switch (true) {
+        _ when closed && hasHistory =>
+          (change >= 0 ? '+' : '') + fmtCurrency(change),
+        _ => switch (true) {
+            _ when historical != null => (sourceAmount ?? 'Closed'),
+            _ => summaryValue == null ? '—' : fmtCurrency(summaryValue)
+          }
+      },
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.right,

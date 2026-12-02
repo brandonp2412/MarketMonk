@@ -119,11 +119,10 @@ class _ManualCashDialogState extends State<_ManualCashDialog> {
       child: AlertDialog(
         title: Text(
           l10n.text(
-            holding != null
-                ? 'Manage cash'
-                : widget.brokerManaged
-                    ? 'Add external cash'
-                    : 'Add cash',
+            switch (true) {
+              _ when holding != null => 'Manage cash',
+              _ => widget.brokerManaged ? 'Add external cash' : 'Add cash'
+            },
           ),
         ),
         content: SizedBox(
@@ -236,11 +235,10 @@ class _ManualCashDialogState extends State<_ManualCashDialog> {
                           dense: true,
                           title: Text(
                             l10n.text(
-                              entry.isInterest
-                                  ? 'Interest'
-                                  : entry.amount < 0
-                                      ? 'Withdrawal'
-                                      : 'Deposit',
+                              switch (true) {
+                                _ when entry.isInterest => 'Interest',
+                                _ => entry.amount < 0 ? 'Withdrawal' : 'Deposit'
+                              },
                             ),
                           ),
                           subtitle: Text(

@@ -761,7 +761,7 @@ void main() {
     );
     final subtitle = tester.widget<ListTile>(appleRow).subtitle! as Text;
     expect(subtitle.data, '+50.00%');
-    expect(subtitle.style?.color, Colors.green);
+    expect(subtitle.style?.color, const Color(0xFF247333));
     expect(
       find.descendant(of: appleRow, matching: find.text('+\$100.00')),
       findsOneWidget,
@@ -773,7 +773,7 @@ void main() {
       valueText.style?.color,
       Theme.of(tester.element(appleRow)).textTheme.titleMedium?.color,
     );
-    expect(returnText.style?.color, Colors.green);
+    expect(returnText.style?.color, const Color(0xFF247333));
     expect(find.byType(MarketDonutChart), findsOneWidget);
     expect(tester.takeException(), null);
   });
@@ -1637,24 +1637,24 @@ void main() {
         dates: historyDates,
         nav: [
           for (final date in historyDates)
-            date == start
-                ? 10000
-                : date.isBefore(october)
-                    ? 11000
-                    : date.isBefore(latest)
-                        ? 12000
-                        : 13000,
+            switch (true) {
+              _ when date == start => 10000,
+              _ => switch (true) {
+                  _ when date.isBefore(october) => 11000,
+                  _ => date.isBefore(latest) ? 12000 : 13000
+                }
+            },
         ],
         returnDates: historyDates,
         returns: [
           for (final date in historyDates)
-            date == start
-                ? 0.0
-                : date.isBefore(october)
-                    ? .1
-                    : date.isBefore(latest)
-                        ? .2
-                        : .3,
+            switch (true) {
+              _ when date == start => 0.0,
+              _ => switch (true) {
+                  _ when date.isBefore(october) => .1,
+                  _ => date.isBefore(latest) ? .2 : .3
+                }
+            },
         ],
       ),
     );
@@ -1725,13 +1725,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         pie(),
-        label == '10W ago'
-            ? {'CASH': 10000.0}
-            : {
-                'VOO': 1000.0,
-                'SOLD': 200.0,
-                'CASH': label == '4W ago' ? 10800.0 : 9800.0,
-              },
+        switch (true) {
+          _ when label == '10W ago' => {'CASH': 10000.0},
+          _ => {
+              'VOO': 1000.0,
+              'SOLD': 200.0,
+              'CASH': label == '4W ago' ? 10800.0 : 9800.0,
+            }
+        },
       );
       expect(find.textContaining('history unavailable'), findsNothing);
     }

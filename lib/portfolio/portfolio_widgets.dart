@@ -236,9 +236,11 @@ class _DesktopReturnRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      pnl.isFinite
-                          ? (pnl >= 0 ? '+' : '') + fmtCurrency(pnl)
-                          : 'Unavailable',
+                      switch (true) {
+                        _ when pnl.isFinite =>
+                          (pnl >= 0 ? '+' : '') + fmtCurrency(pnl),
+                        _ => 'Unavailable'
+                      },
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: pnl >= 0
                             ? financialGainColor(context)
@@ -247,9 +249,11 @@ class _DesktopReturnRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      change.isFinite
-                          ? '${positive ? '+' : ''}${change.toStringAsFixed(2)}%'
-                          : '—',
+                      switch (true) {
+                        _ when change.isFinite =>
+                          '${positive ? '+' : ''}${change.toStringAsFixed(2)}%',
+                        _ => '—'
+                      },
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: color,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -417,12 +421,15 @@ class _SummaryCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   Text(
-                    historyPending
-                        ? ' '
-                        : totalGain.isFinite
-                            ? '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
-                                '${totalGainPct.isFinite ? '  (${totalGainPct.toStringAsFixed(2)}%)' : ''}'
-                            : '—',
+                    switch (true) {
+                      _ when historyPending => ' ',
+                      _ => switch (true) {
+                          _ when totalGain.isFinite =>
+                            '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
+                                '${totalGainPct.isFinite ? '  (${totalGainPct.toStringAsFixed(2)}%)' : ''}',
+                          _ => '—'
+                        }
+                    },
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context)
@@ -509,17 +516,22 @@ class _LegendTile extends StatelessWidget {
         ),
         title: Text(manualCash ? name : ticker),
         subtitle: Text(
-          manualCash
-              ? ticker
-              : changePct.isFinite
-                  ? '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%'
-                  : '—',
+          switch (true) {
+            _ when manualCash => ticker,
+            _ => switch (true) {
+                _ when changePct.isFinite =>
+                  '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%',
+                _ => '—'
+              }
+          },
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: !changePct.isFinite
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : changePct >= 0
-                        ? financialGainColor(context)
-                        : financialLossColor(context),
+                color: switch (true) {
+                  _ when !changePct.isFinite =>
+                    Theme.of(context).colorScheme.onSurfaceVariant,
+                  _ => changePct >= 0
+                      ? financialGainColor(context)
+                      : financialLossColor(context)
+                },
               ),
         ),
         trailing: Column(
@@ -533,9 +545,11 @@ class _LegendTile extends StatelessWidget {
                   ),
             ),
             Text(
-              changeGain.isFinite
-                  ? '${changeGain >= 0 ? '+' : ''}${fmtCurrency(changeGain)}'
-                  : '—',
+              switch (true) {
+                _ when changeGain.isFinite =>
+                  '${changeGain >= 0 ? '+' : ''}${fmtCurrency(changeGain)}',
+                _ => '—'
+              },
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: switch (true) {
                       _ when !changeGain.isFinite =>

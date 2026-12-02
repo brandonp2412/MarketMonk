@@ -64,11 +64,12 @@ class _PortfolioPeriodPickerState extends State<PortfolioPeriodPicker>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final selectedDate = dates[value];
-    final title = selectedDate == null
-        ? 'Now'
-        : DateFormat(
-            labels[value].endsWith('H') ? 'd MMM yyyy, h:mm a' : 'd MMM yyyy',
-          ).format(selectedDate);
+    final title = switch (true) {
+      _ when selectedDate == null => 'Now',
+      _ => DateFormat(
+          labels[value].endsWith('H') ? 'd MMM yyyy, h:mm a' : 'd MMM yyyy',
+        ).format(selectedDate)
+    };
     final oldestDate = dates.last;
     final oldestLabel = oldestDate == null
         ? 'NOW'
@@ -163,9 +164,11 @@ class _PortfolioPeriodPickerState extends State<PortfolioPeriodPicker>
               semanticFormatterCallback: (position) {
                 final index = position.round().clamp(0, labels.length - 1);
                 final date = dates[index];
-                return date == null
-                    ? 'Now, current allocation'
-                    : '${DateFormat.yMMMMd().format(date)}, ${labels[index]}${labels[index] == 'Inception' ? '' : ' ago'}';
+                return switch (true) {
+                  _ when date == null => 'Now, current allocation',
+                  _ =>
+                    '${DateFormat.yMMMMd().format(date)}, ${labels[index]}${labels[index] == 'Inception' ? '' : ' ago'}'
+                };
               },
               onChanged: labels.length > 1
                   ? (position) => onChanged(position.round())

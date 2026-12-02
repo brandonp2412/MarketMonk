@@ -93,18 +93,20 @@ Future<List<Position>> computeIbkrPositions(
         localTrades.where((trade) => trade.symbol == broker.symbol).toList();
     final buys = trades.where((trade) => trade.quantity > 0).toList();
     final now = DateTime.now();
-    final firstBuyDate = buys.isEmpty
-        ? now
-        : buys.map((trade) => trade.tradeDate).reduce(
-              (firstDate, secondDate) =>
-                  firstDate.isBefore(secondDate) ? firstDate : secondDate,
-            );
-    final lastBuyDate = buys.isEmpty
-        ? now
-        : buys.map((trade) => trade.tradeDate).reduce(
-              (firstDate, secondDate) =>
-                  firstDate.isAfter(secondDate) ? firstDate : secondDate,
-            );
+    final firstBuyDate = switch (true) {
+      _ when buys.isEmpty => now,
+      _ => buys.map((trade) => trade.tradeDate).reduce(
+            (firstDate, secondDate) =>
+                firstDate.isBefore(secondDate) ? firstDate : secondDate,
+          )
+    };
+    final lastBuyDate = switch (true) {
+      _ when buys.isEmpty => now,
+      _ => buys.map((trade) => trade.tradeDate).reduce(
+            (firstDate, secondDate) =>
+                firstDate.isAfter(secondDate) ? firstDate : secondDate,
+          )
+    };
     final currentPrice = broker.marketPrice ?? broker.averageCost ?? 0.0;
     final avgCost = broker.averageCost ?? currentPrice;
     final historyVerified = trades.isNotEmpty &&
@@ -226,28 +228,31 @@ List<Position> computePositions(
           );
     final buyTrades = symbolTrades.where((trade) => trade.quantity > 0);
     final dates = buyTrades.map((trade) => trade.tradeDate).toList();
-    final firstBuyDate = dates.isNotEmpty
-        ? dates.reduce((a, b) => a.isBefore(b) ? a : b)
-        : DateTime.now();
-    final lastBuyDate = dates.isNotEmpty
-        ? dates.reduce((a, b) => a.isAfter(b) ? a : b)
-        : DateTime.now();
+    final firstBuyDate = switch (true) {
+      _ when dates.isNotEmpty => dates.reduce((a, b) => a.isBefore(b) ? a : b),
+      _ => DateTime.now()
+    };
+    final lastBuyDate = switch (true) {
+      _ when dates.isNotEmpty => dates.reduce((a, b) => a.isAfter(b) ? a : b),
+      _ => DateTime.now()
+    };
 
     final allTradesInNativeCurrency = symbolTrades.every(
       (trade) =>
           trade.rawCurrency != null &&
           normalizedQuoteCurrency(trade.rawCurrency!) == nativeCurrency,
     );
-    final nativeAvgCost = allTradesInNativeCurrency
-        ? _averageCostForOpenPosition(
-            symbolTrades,
-            priceForTrade: (trade) =>
-                trade.price / quoteUnitDivisor(trade.rawCurrency!),
-          )
-        : avgCostUsd == null
-            ? _averageCostForOpenPosition(symbolTrades) /
-                symbolCentDivisor(symbol)
-            : avgCostUsd * requireUsdRate(nativeCurrency);
+    final nativeAvgCost = switch (true) {
+      _ when allTradesInNativeCurrency => _averageCostForOpenPosition(
+          symbolTrades,
+          priceForTrade: (trade) =>
+              trade.price / quoteUnitDivisor(trade.rawCurrency!),
+        ),
+      _ => avgCostUsd == null
+          ? _averageCostForOpenPosition(symbolTrades) /
+              symbolCentDivisor(symbol)
+          : avgCostUsd * requireUsdRate(nativeCurrency)
+    };
     final currentPrice = latestPrices.containsKey(symbol)
         ? latestPrices[symbol]! / symbolCentDivisor(symbol)
         : nativeAvgCost;

@@ -1857,9 +1857,9 @@ void main() {
         matching: find.textContaining('4,607.81'),
       ),
     );
-    expect(pct.style?.color, Colors.redAccent);
+    expect(pct.style?.color, const Color(0xFFB3261E));
     expect(dollar.data, contains('-'));
-    expect(dollar.style?.color, Colors.redAccent);
+    expect(dollar.style?.color, const Color(0xFFB3261E));
     expect(find.text('0.00%'), findsNothing);
     expect(find.byKey(const Key('portfolio-summary-content')), findsOneWidget);
     expect(tester.takeException(), isNull);

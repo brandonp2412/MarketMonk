@@ -174,11 +174,11 @@ PortfolioReturn? temporalOpenHoldingReturn({
   if (!matchingShares && buyDates.length != 1) return null;
   // One unambiguous acquisition date survives missing split/corporate actions:
   // apply that day's FX to the broker-authoritative original USD cost basis.
-  final historicalRate = matchingShares && avgUsd > 0 && avgDisplay > 0
-      ? avgDisplay / avgUsd
-      : buyDates.length == 1
-          ? ratesByDate[buyDates.single]
-          : null;
+  final historicalRate = switch (true) {
+    _ when matchingShares && avgUsd > 0 && avgDisplay > 0 =>
+      avgDisplay / avgUsd,
+    _ => buyDates.length == 1 ? ratesByDate[buyDates.single] : null
+  };
   if (historicalRate == null) return null;
   final currentRate = requireUsdRate(code);
   final displayedBasis = position.costBasis * historicalRate;

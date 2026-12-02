@@ -44,16 +44,15 @@ class _SymbolTile extends StatelessWidget {
       leadingWidget = SizedBox(
         width: 40,
         height: 40,
-        child: position != null
-            ? Icon(
-                (changePct ?? 0) >= 0
-                    ? Icons.arrow_upward
-                    : Icons.arrow_downward,
-                color: (changePct ?? 0) >= 0
-                    ? financialGainColor(context)
-                    : financialLossColor(context),
-              )
-            : const Icon(Icons.history, color: Colors.grey),
+        child: switch (true) {
+          _ when position != null => Icon(
+              (changePct ?? 0) >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
+              color: (changePct ?? 0) >= 0
+                  ? financialGainColor(context)
+                  : financialLossColor(context),
+            ),
+          _ => const Icon(Icons.history, color: Colors.grey)
+        },
       );
     }
 
@@ -65,22 +64,25 @@ class _SymbolTile extends StatelessWidget {
           .withValues(alpha: 0.18),
       leading: leadingWidget,
       title: Text(summary.symbol),
-      subtitle: position != null
-          ? Text(
-              changePct == null
-                  ? '—'
-                  : '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%',
-              style: TextStyle(
-                color: (changePct ?? 0) >= 0
-                    ? financialGainColor(context)
-                    : financialLossColor(context),
-                fontSize: 13,
-              ),
-            )
-          : Text(
-              '${summary.trades.length} trade(s) — closed position',
-              style: const TextStyle(color: Colors.grey),
+      subtitle: switch (true) {
+        _ when position != null => Text(
+            switch (true) {
+              _ when changePct == null => '—',
+              _ =>
+                '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%'
+            },
+            style: TextStyle(
+              color: (changePct ?? 0) >= 0
+                  ? financialGainColor(context)
+                  : financialLossColor(context),
+              fontSize: 13,
             ),
+          ),
+        _ => Text(
+            '${summary.trades.length} trade(s) — closed position',
+            style: const TextStyle(color: Colors.grey),
+          )
+      },
       trailing: position != null
           ? Text(
               fmtCurrency(position.currentValue),

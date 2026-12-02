@@ -259,282 +259,289 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
             : totalRealizedUsd + (unrealizedPL ?? 0);
 
         return Scaffold(
-          appBar: isDesktopLayout(context)
-              ? null
-              : AppBar(
-                  leading: widget.onClose == null
-                      ? null
-                      : IconButton(
-                          key: const Key('embedded-trade-history-back'),
-                          tooltip: context.l10n.text('Back'),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                          onPressed: widget.onClose,
-                        ),
-                  title: Text(
-                    switch (true) {
-                      _
-                          when _selectedTradeIds.isNotEmpty &&
-                              !isDesktopLayout(context) =>
-                        context.l10n.text('{count} selected', {
-                          'count': _selectedTradeIds.length,
-                        }),
-                      _ when isDesktopLayout(context) =>
-                        context.l10n.text('Trade History'),
-                      _ => context.l10n.text('{symbol} — History', {
-                          'symbol': widget.summary.symbol,
-                        }),
-                    },
-                  ),
-                  actions: [
-                    if (_selectedTradeIds.isNotEmpty &&
-                        !isDesktopLayout(context)) ...[
-                      IconButton(
-                        key: const Key('trade-select-all'),
-                        tooltip: context.l10n.text('Select all'),
-                        icon: const Icon(Icons.done_all_rounded),
-                        onPressed: () => setState(() {
-                          if (trades.isNotEmpty &&
-                              trades.every(
-                                (trade) => _selectedTradeIds.contains(trade.id),
-                              )) {
-                            _selectedTradeIds.clear();
-                          } else {
-                            _selectedTradeIds
-                                .addAll(trades.map((trade) => trade.id));
-                          }
-                        }),
+          appBar: switch (true) {
+            _ when isDesktopLayout(context) => null,
+            _ => AppBar(
+                leading: widget.onClose == null
+                    ? null
+                    : IconButton(
+                        key: const Key('embedded-trade-history-back'),
+                        tooltip: context.l10n.text('Back'),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: widget.onClose,
                       ),
-                      IconButton(
-                        key: const Key('trade-copy-selected'),
-                        tooltip: context.l10n.text('Copy selected trades'),
-                        icon: const Icon(Icons.copy_outlined),
-                        onPressed: () => _copyTrades(
-                          trades.where(
-                            (trade) => _selectedTradeIds.contains(trade.id),
-                          ),
+                title: Text(
+                  switch (true) {
+                    _
+                        when _selectedTradeIds.isNotEmpty &&
+                            !isDesktopLayout(context) =>
+                      context.l10n.text('{count} selected', {
+                        'count': _selectedTradeIds.length,
+                      }),
+                    _ when isDesktopLayout(context) =>
+                      context.l10n.text('Trade History'),
+                    _ => context.l10n.text('{symbol} — History', {
+                        'symbol': widget.summary.symbol,
+                      }),
+                  },
+                ),
+                actions: [
+                  if (_selectedTradeIds.isNotEmpty &&
+                      !isDesktopLayout(context)) ...[
+                    IconButton(
+                      key: const Key('trade-select-all'),
+                      tooltip: context.l10n.text('Select all'),
+                      icon: const Icon(Icons.done_all_rounded),
+                      onPressed: () => setState(() {
+                        if (trades.isNotEmpty &&
+                            trades.every(
+                              (trade) => _selectedTradeIds.contains(trade.id),
+                            )) {
+                          _selectedTradeIds.clear();
+                        } else {
+                          _selectedTradeIds
+                              .addAll(trades.map((trade) => trade.id));
+                        }
+                      }),
+                    ),
+                    IconButton(
+                      key: const Key('trade-copy-selected'),
+                      tooltip: context.l10n.text('Copy selected trades'),
+                      icon: const Icon(Icons.copy_outlined),
+                      onPressed: () => _copyTrades(
+                        trades.where(
+                          (trade) => _selectedTradeIds.contains(trade.id),
                         ),
                       ),
-                      if (!ibkrManaged)
-                        IconButton(
-                          key: const Key('trade-delete-selected'),
-                          tooltip: context.l10n.text('Delete selected trades'),
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _confirmDeleteTrades(
-                            Set<int>.of(_selectedTradeIds),
-                          ),
+                    ),
+                    if (!ibkrManaged)
+                      IconButton(
+                        key: const Key('trade-delete-selected'),
+                        tooltip: context.l10n.text('Delete selected trades'),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _confirmDeleteTrades(
+                          Set<int>.of(_selectedTradeIds),
                         ),
-                      IconButton(
-                        key: const Key('trade-cancel-selection'),
-                        tooltip: context.l10n.text('Cancel selection'),
-                        icon: const Icon(Icons.close),
-                        onPressed: _clearTradeSelection,
                       ),
-                    ],
-                    if (_selectedTradeIds.isEmpty &&
-                        !ibkrManaged &&
-                        !isDesktopLayout(context))
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        tooltip: context.l10n.text('Add trade'),
-                        onPressed: () => Navigator.push(
+                    IconButton(
+                      key: const Key('trade-cancel-selection'),
+                      tooltip: context.l10n.text('Cancel selection'),
+                      icon: const Icon(Icons.close),
+                      onPressed: _clearTradeSelection,
+                    ),
+                  ],
+                  if (_selectedTradeIds.isEmpty &&
+                      !ibkrManaged &&
+                      !isDesktopLayout(context))
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      tooltip: context.l10n.text('Add trade'),
+                      onPressed: () => Navigator.push(
+                        context,
+                        adaptivePageRoute(
                           context,
-                          adaptivePageRoute(
-                            context,
-                            builder: (_) =>
-                                EditTickerPage(symbol: widget.summary.symbol),
+                          builder: (_) =>
+                              EditTickerPage(symbol: widget.summary.symbol),
+                        ),
+                      ),
+                    ),
+                ],
+              )
+          },
+          body: SafeArea(
+            child: switch (true) {
+              _ when isDesktopLayout(context) => DesktopTradeHistory(
+                  onBack: widget.onClose,
+                  symbol: symbol,
+                  name: widget.summary.name,
+                  position: position,
+                  temporalReturn: temporal,
+                  trades: trades,
+                  totalRealizedUsd: totalRealizedUsd,
+                  realizedToday: realizedToday,
+                  totalGain: totalGain,
+                  hasImportedRealized: trades.any(
+                    (trade) => trade.realizedPL != 0,
+                  ),
+                  brokerManaged: ibkrManaged,
+                  emptyState: _buildEmptyHistoryState(
+                    context,
+                    snap,
+                    ibkrManaged,
+                    cachedHistory != null,
+                  ),
+                  onAddTrade: () => Navigator.push(
+                    context,
+                    adaptivePageRoute(
+                      context,
+                      builder: (_) => EditTickerPage(symbol: symbol),
+                    ),
+                  ),
+                  onEditTrade: _editTrade,
+                  onDeleteTrade: _confirmDeleteTrade,
+                  onDeleteTrades: _confirmDeleteTrades,
+                ),
+              _ => ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.summary.name,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 12),
+                            if (position != null) ...[
+                              _SummaryRow(
+                                label: context.l10n.text('Shares held'),
+                                value: position.netShares.toStringAsFixed(4),
+                              ),
+                              _SummaryRow(
+                                label: context.l10n.text('Avg cost'),
+                                value: temporal == null
+                                    ? '—'
+                                    : fmtCurrency(
+                                        temporal.basis / position.netShares,
+                                      ),
+                              ),
+                              _SummaryRow(
+                                label: context.l10n.text('Current value'),
+                                // currentValue is already in USD (Position converts).
+                                value: fmtCurrency(position.currentValue),
+                              ),
+                              _SummaryRow(
+                                label: context.l10n.text('Unrealized P/L'),
+                                value: switch (true) {
+                                  _ when unrealizedPL == null => '—',
+                                  _ =>
+                                    '${unrealizedPL >= 0 ? '+' : ''}${fmtCurrency(unrealizedPL)}'
+                                        ' (${temporal!.percent.toStringAsFixed(2)}%)'
+                                },
+                                color: switch (true) {
+                                  _ when unrealizedPL == null => null,
+                                  _ => unrealizedPL >= 0
+                                      ? financialGainColor(context)
+                                      : financialLossColor(context)
+                                },
+                              ),
+                            ],
+                            if (realizedToday != null)
+                              _SummaryRow(
+                                label: context.l10n.text(
+                                  'Realized P/L today',
+                                ),
+                                value:
+                                    '${realizedToday >= 0 ? '+' : ''}${fmtCurrency(realizedToday)}',
+                                color: realizedToday >= 0
+                                    ? financialGainColor(context)
+                                    : financialLossColor(context),
+                              ),
+                            if (trades.any(
+                              (trade) => trade.realizedPL != 0,
+                            )) ...[
+                              _SummaryRow(
+                                label: context.l10n.text(
+                                  'Imported realized P/L',
+                                ),
+                                value: switch (true) {
+                                  _ when totalRealizedUsd == null => '—',
+                                  _ =>
+                                    '${totalRealizedUsd >= 0 ? '+' : ''}${fmtCurrency(totalRealizedUsd)}'
+                                },
+                                color: switch (true) {
+                                  _ when totalRealizedUsd == null => null,
+                                  _ when totalRealizedUsd >= 0 =>
+                                    financialGainColor(context),
+                                  _ => financialLossColor(context),
+                                },
+                              ),
+                            ],
+                            if (position != null || trades.isNotEmpty)
+                              _SummaryRow(
+                                label: context.l10n.text('Total gain'),
+                                // totalGain is in USD (both components converted above).
+                                value: switch (true) {
+                                  _ when totalGain == null => '—',
+                                  _ =>
+                                    '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
+                                },
+                                color: switch (true) {
+                                  _ when totalGain == null => null,
+                                  _ when totalGain >= 0 =>
+                                    financialGainColor(context),
+                                  _ => financialLossColor(context),
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (trades.isNotEmpty) ...[
+                      Text(
+                        context.l10n.text('Trade History'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      ...trades.map(
+                        (trade) => DesktopContextMenu(
+                          actions: [
+                            if (!ibkrManaged) ...[
+                              DesktopMenuAction(
+                                context.l10n.text('Edit trade'),
+                                () => runDetachedTask(
+                                  _editTrade(trade),
+                                  'Failed to edit trade',
+                                ),
+                                icon: Icons.edit_rounded,
+                              ),
+                              DesktopMenuAction(
+                                context.l10n.text('Delete trade'),
+                                () => runDetachedTask(
+                                  _confirmDeleteTrade(trade),
+                                  'Failed to delete trade',
+                                ),
+                                icon: Icons.delete_rounded,
+                              ),
+                            ],
+                          ],
+                          copyText:
+                              '${trade.symbol} ${trade.tradeType == 'open' ? 'BUY' : 'SELL'} ${trade.quantity.abs()} @ ${fmtTradeNative(trade, trade.price)} · ${DateFormat('yyyy-MM-dd').format(trade.tradeDate)}',
+                          copyLabel: context.l10n.text('Copy trade'),
+                          child: _TradeTile(
+                            trade: trade,
+                            selecting: _selectedTradeIds.isNotEmpty,
+                            selected: _selectedTradeIds.contains(trade.id),
+                            onTap: () => _selectedTradeIds.isNotEmpty
+                                ? _toggleTradeSelection(trade.id)
+                                : _showTradeActions(trade, ibkrManaged),
+                            onLongPress: () => _toggleTradeSelection(trade.id),
+                            onMore: ibkrManaged || _selectedTradeIds.isNotEmpty
+                                ? null
+                                : () => _showTradeActions(trade, false),
                           ),
+                        ),
+                      ),
+                    ] else
+                      SizedBox(
+                        height: 300,
+                        child: _buildEmptyHistoryState(
+                          context,
+                          snap,
+                          ibkrManaged,
+                          cachedHistory != null,
                         ),
                       ),
                   ],
-                ),
-          body: SafeArea(
-            child: isDesktopLayout(context)
-                ? DesktopTradeHistory(
-                    onBack: widget.onClose,
-                    symbol: symbol,
-                    name: widget.summary.name,
-                    position: position,
-                    temporalReturn: temporal,
-                    trades: trades,
-                    totalRealizedUsd: totalRealizedUsd,
-                    realizedToday: realizedToday,
-                    totalGain: totalGain,
-                    hasImportedRealized: trades.any(
-                      (trade) => trade.realizedPL != 0,
-                    ),
-                    brokerManaged: ibkrManaged,
-                    emptyState: _buildEmptyHistoryState(
-                      context,
-                      snap,
-                      ibkrManaged,
-                      cachedHistory != null,
-                    ),
-                    onAddTrade: () => Navigator.push(
-                      context,
-                      adaptivePageRoute(
-                        context,
-                        builder: (_) => EditTickerPage(symbol: symbol),
-                      ),
-                    ),
-                    onEditTrade: _editTrade,
-                    onDeleteTrade: _confirmDeleteTrade,
-                    onDeleteTrades: _confirmDeleteTrades,
-                  )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 16,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.summary.name,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 12),
-                              if (position != null) ...[
-                                _SummaryRow(
-                                  label: context.l10n.text('Shares held'),
-                                  value: position.netShares.toStringAsFixed(4),
-                                ),
-                                _SummaryRow(
-                                  label: context.l10n.text('Avg cost'),
-                                  value: temporal == null
-                                      ? '—'
-                                      : fmtCurrency(
-                                          temporal.basis / position.netShares,
-                                        ),
-                                ),
-                                _SummaryRow(
-                                  label: context.l10n.text('Current value'),
-                                  // currentValue is already in USD (Position converts).
-                                  value: fmtCurrency(position.currentValue),
-                                ),
-                                _SummaryRow(
-                                  label: context.l10n.text('Unrealized P/L'),
-                                  value: unrealizedPL == null
-                                      ? '—'
-                                      : '${unrealizedPL >= 0 ? '+' : ''}${fmtCurrency(unrealizedPL)}'
-                                          ' (${temporal!.percent.toStringAsFixed(2)}%)',
-                                  color: unrealizedPL == null
-                                      ? null
-                                      : unrealizedPL >= 0
-                                          ? financialGainColor(context)
-                                          : financialLossColor(context),
-                                ),
-                              ],
-                              if (realizedToday != null)
-                                _SummaryRow(
-                                  label: context.l10n.text(
-                                    'Realized P/L today',
-                                  ),
-                                  value:
-                                      '${realizedToday >= 0 ? '+' : ''}${fmtCurrency(realizedToday)}',
-                                  color: realizedToday >= 0
-                                      ? financialGainColor(context)
-                                      : financialLossColor(context),
-                                ),
-                              if (trades.any(
-                                (trade) => trade.realizedPL != 0,
-                              )) ...[
-                                _SummaryRow(
-                                  label: context.l10n.text(
-                                    'Imported realized P/L',
-                                  ),
-                                  value: totalRealizedUsd == null
-                                      ? '—'
-                                      : '${totalRealizedUsd >= 0 ? '+' : ''}${fmtCurrency(totalRealizedUsd)}',
-                                  color: switch (true) {
-                                    _ when totalRealizedUsd == null => null,
-                                    _ when totalRealizedUsd >= 0 =>
-                                      financialGainColor(context),
-                                    _ => financialLossColor(context),
-                                  },
-                                ),
-                              ],
-                              if (position != null || trades.isNotEmpty)
-                                _SummaryRow(
-                                  label: context.l10n.text('Total gain'),
-                                  // totalGain is in USD (both components converted above).
-                                  value: totalGain == null
-                                      ? '—'
-                                      : '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}',
-                                  color: switch (true) {
-                                    _ when totalGain == null => null,
-                                    _ when totalGain >= 0 =>
-                                      financialGainColor(context),
-                                    _ => financialLossColor(context),
-                                  },
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (trades.isNotEmpty) ...[
-                        Text(
-                          context.l10n.text('Trade History'),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        ...trades.map(
-                          (trade) => DesktopContextMenu(
-                            actions: [
-                              if (!ibkrManaged) ...[
-                                DesktopMenuAction(
-                                  context.l10n.text('Edit trade'),
-                                  () => runDetachedTask(
-                                    _editTrade(trade),
-                                    'Failed to edit trade',
-                                  ),
-                                  icon: Icons.edit_rounded,
-                                ),
-                                DesktopMenuAction(
-                                  context.l10n.text('Delete trade'),
-                                  () => runDetachedTask(
-                                    _confirmDeleteTrade(trade),
-                                    'Failed to delete trade',
-                                  ),
-                                  icon: Icons.delete_rounded,
-                                ),
-                              ],
-                            ],
-                            copyText:
-                                '${trade.symbol} ${trade.tradeType == 'open' ? 'BUY' : 'SELL'} ${trade.quantity.abs()} @ ${fmtTradeNative(trade, trade.price)} · ${DateFormat('yyyy-MM-dd').format(trade.tradeDate)}',
-                            copyLabel: context.l10n.text('Copy trade'),
-                            child: _TradeTile(
-                              trade: trade,
-                              selecting: _selectedTradeIds.isNotEmpty,
-                              selected: _selectedTradeIds.contains(trade.id),
-                              onTap: () => _selectedTradeIds.isNotEmpty
-                                  ? _toggleTradeSelection(trade.id)
-                                  : _showTradeActions(trade, ibkrManaged),
-                              onLongPress: () =>
-                                  _toggleTradeSelection(trade.id),
-                              onMore:
-                                  ibkrManaged || _selectedTradeIds.isNotEmpty
-                                      ? null
-                                      : () => _showTradeActions(trade, false),
-                            ),
-                          ),
-                        ),
-                      ] else
-                        SizedBox(
-                          height: 300,
-                          child: _buildEmptyHistoryState(
-                            context,
-                            snap,
-                            ibkrManaged,
-                            cachedHistory != null,
-                          ),
-                        ),
-                    ],
-                  ),
+                )
+            },
           ),
         );
       },
@@ -715,27 +722,28 @@ class _TradeTile extends StatelessWidget {
         leading: SizedBox(
           width: 40,
           height: 40,
-          child: selecting
-              ? Center(
-                  child: Checkbox(
-                    value: selected,
-                    onChanged: (_) => onTap(),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                )
-              : CircleAvatar(
-                  backgroundColor: isBuy
-                      ? financialGainColor(context).withValues(alpha: 0.15)
-                      : financialLossColor(context).withValues(alpha: 0.15),
-                  child: Icon(
-                    isBuy ? Icons.arrow_downward : Icons.arrow_upward,
-                    color: isBuy
-                        ? financialGainColor(context)
-                        : financialLossColor(context),
-                    size: 18,
-                  ),
+          child: switch (true) {
+            _ when selecting => Center(
+                child: Checkbox(
+                  value: selected,
+                  onChanged: (_) => onTap(),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
+              ),
+            _ => CircleAvatar(
+                backgroundColor: isBuy
+                    ? financialGainColor(context).withValues(alpha: 0.15)
+                    : financialLossColor(context).withValues(alpha: 0.15),
+                child: Icon(
+                  isBuy ? Icons.arrow_downward : Icons.arrow_upward,
+                  color: isBuy
+                      ? financialGainColor(context)
+                      : financialLossColor(context),
+                  size: 18,
+                ),
+              )
+          },
         ),
         title: Text(
           isBuy ? context.l10n.text('BUY') : context.l10n.text('SELL'),
@@ -751,7 +759,8 @@ class _TradeTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                '${qty.toStringAsFixed(4)} @ ${fmtTradeNative(trade, trade.price)}'),
+              '${qty.toStringAsFixed(4)} @ ${fmtTradeNative(trade, trade.price)}',
+            ),
             Text(dateStr),
           ],
         ),

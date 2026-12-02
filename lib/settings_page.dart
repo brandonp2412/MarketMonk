@@ -902,15 +902,16 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: settings.syncInProgress
                   ? null
                   : () => _syncAllTickers(context),
-              leading: settings.syncInProgress
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      settings.syncFailed > 0 ? Icons.sync_problem : Icons.sync,
-                    ),
+              leading: switch (true) {
+                _ when settings.syncInProgress => const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                _ => Icon(
+                    settings.syncFailed > 0 ? Icons.sync_problem : Icons.sync,
+                  )
+              },
               title: Text(context.l10n.text('Sync')),
               subtitle: settings.syncInProgress
                   ? Text(

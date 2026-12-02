@@ -543,11 +543,13 @@ ORDER BY symbol
         }
         final removed = before - _count(db, 'candles');
         _out(
-          args.hasFlag('json')
-              ? jsonEncode({'deleted': removed, 'symbol': symbol})
-              : _green(
-                  'Deleted $removed candle cache rows${symbol == null ? '' : ' for $symbol'}.',
-                ),
+          switch (true) {
+            _ when args.hasFlag('json') =>
+              jsonEncode({'deleted': removed, 'symbol': symbol}),
+            _ => _green(
+                'Deleted $removed candle cache rows${symbol == null ? '' : ' for $symbol'}.',
+              )
+          },
         );
         return 0;
 

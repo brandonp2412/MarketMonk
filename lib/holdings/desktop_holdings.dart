@@ -447,18 +447,21 @@ extension _HoldingsDesktopView on HoldingsPageState {
                                           _temporalHolding(summary);
                                       final returnPct = temporal?.percent;
                                       final pnl = temporal?.gain;
-                                      final pnlText = pnl == null
-                                          ? '—'
-                                          : '${pnl >= 0 ? '+' : ''}${fmtCurrency(pnl)}';
-                                      final shares = position == null
-                                          ? '—'
-                                          : position.netShares.toStringAsFixed(
-                                              position.netShares ==
-                                                      position.netShares
-                                                          .roundToDouble()
-                                                  ? 0
-                                                  : 3,
-                                            );
+                                      final pnlText = switch (true) {
+                                        _ when pnl == null => '—',
+                                        _ =>
+                                          '${pnl >= 0 ? '+' : ''}${fmtCurrency(pnl)}'
+                                      };
+                                      final shares = switch (true) {
+                                        _ when position == null => '—',
+                                        _ => position.netShares.toStringAsFixed(
+                                            position.netShares ==
+                                                    position.netShares
+                                                        .roundToDouble()
+                                                ? 0
+                                                : 3,
+                                          )
+                                      };
                                       final changeColor = switch (true) {
                                         _ when isClosed =>
                                           theme.colorScheme.onSurfaceVariant,
@@ -589,14 +592,15 @@ extension _HoldingsDesktopView on HoldingsPageState {
                                           ),
                                           textCell(shares, summary: summary),
                                           textCell(
-                                            position == null
-                                                ? '—'
-                                                : temporal == null
-                                                    ? '—'
-                                                    : fmtCurrency(
-                                                        temporal.basis /
-                                                            position.netShares,
-                                                      ),
+                                            switch (true) {
+                                              _ when position == null => '—',
+                                              _ => temporal == null
+                                                  ? '—'
+                                                  : fmtCurrency(
+                                                      temporal.basis /
+                                                          position.netShares,
+                                                    )
+                                            },
                                             summary: summary,
                                           ),
                                           textCell(
@@ -622,11 +626,15 @@ extension _HoldingsDesktopView on HoldingsPageState {
                                             color: pnlColor,
                                           ),
                                           textCell(
-                                            position == null
-                                                ? '—'
-                                                : returnPct == null
-                                                    ? '—'
-                                                    : '${returnPct >= 0 ? '+' : ''}${returnPct.toStringAsFixed(2)}%',
+                                            switch (true) {
+                                              _ when position == null => '—',
+                                              _ => switch (true) {
+                                                  _ when returnPct == null =>
+                                                    '—',
+                                                  _ =>
+                                                    '${returnPct >= 0 ? '+' : ''}${returnPct.toStringAsFixed(2)}%'
+                                                }
+                                            },
                                             summary: summary,
                                             color: changeColor,
                                           ),

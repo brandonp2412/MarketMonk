@@ -46,20 +46,20 @@ IbkrHistoricalSeries _ibkrSeries({bool empty = false, bool daily = false}) =>
     IbkrHistoricalSeries(
       symbol: 'AAPL',
       currency: 'NZD',
-      candles: empty
-          ? []
-          : [
-              IbkrHistoricalCandle(
-                date: daily
-                    ? DateTime(2026, 10, 9)
-                    : DateTime.utc(2026, 10, 9, 14),
-                open: 100,
-                high: 102,
-                low: 99,
-                close: 101,
-                volume: 1000,
-              ),
-            ],
+      candles: switch (true) {
+        _ when empty => [],
+        _ => [
+            IbkrHistoricalCandle(
+              date:
+                  daily ? DateTime(2026, 10, 9) : DateTime.utc(2026, 10, 9, 14),
+              open: 100,
+              high: 102,
+              low: 99,
+              close: 101,
+              volume: 1000,
+            ),
+          ]
+      },
     );
 
 void main() {

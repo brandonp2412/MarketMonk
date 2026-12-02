@@ -54,11 +54,10 @@ Set<String> expectedNames(String theme) => theme == 'store'
     : {for (final name in fullNames) 'full-$name.png'};
 Directory captureDirectory(Directory root, String theme, String profile) =>
     Directory(p.join(root.path, ifTheme(theme), profile));
-String ifTheme(String theme) => theme == 'store'
-    ? ''
-    : theme == 'dark'
-        ? 'full'
-        : p.join('full', theme);
+String ifTheme(String theme) => switch (true) {
+      _ when theme == 'store' => '',
+      _ => theme == 'dark' ? 'full' : p.join('full', theme)
+    };
 
 void validatePng(List<int> bytes, Profile profile) {
   if (bytes.length < 26 ||

@@ -43,9 +43,10 @@ _LogicalBackup _readLogical(Map raw, {required bool legacy}) {
   if (data is! Map ||
       data['profiles'] is! List ||
       data[legacy ? 'activeAccount' : 'activeProfile'] is! String ||
-      data[legacy
-          ? (raw['version'] == 1 ? 'preferences' : 'settings')
-          : 'settings'] is! Map) {
+      data[switch (true) {
+        _ when legacy => (raw['version'] == 1 ? 'preferences' : 'settings'),
+        _ => 'settings'
+      }] is! Map) {
     throw const FormatException('Invalid MarketMonk backup manifest');
   }
   final namesRaw = data['profiles'] as List;
@@ -78,9 +79,10 @@ _LogicalBackup _readLogical(Map raw, {required bool legacy}) {
     profiles: names,
     active: active,
     settings: Map<String, Object?>.from(
-      data[legacy
-          ? (raw['version'] == 1 ? 'preferences' : 'settings')
-          : 'settings'] as Map,
+      data[switch (true) {
+        _ when legacy => (raw['version'] == 1 ? 'preferences' : 'settings'),
+        _ => 'settings'
+      }] as Map,
     ),
   );
 }

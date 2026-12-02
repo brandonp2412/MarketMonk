@@ -683,10 +683,10 @@ void main() {
     );
     final spans = (breakdown.textSpan as TextSpan).children!;
     expect(spans[0].toPlainText(), '1 positive');
-    expect((spans[0] as TextSpan).style?.color, Colors.green);
+    expect((spans[0] as TextSpan).style?.color, const Color(0xFF247333));
     expect(spans[1].toPlainText(), ' · ');
     expect(spans[2].toPlainText(), '1 negative');
-    expect((spans[2] as TextSpan).style?.color, Colors.redAccent);
+    expect((spans[2] as TextSpan).style?.color, const Color(0xFFB3261E));
   });
 
   testWidgets('desktop holdings renders sortable data table', (tester) async {

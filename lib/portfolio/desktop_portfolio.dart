@@ -208,26 +208,34 @@ extension _PortfolioDesktopView on PortfolioPageState {
                           _ => 'Open holdings P/L',
                         },
                       ),
-                      value: historyPending
-                          ? '—'
-                          : totalGain.isFinite
-                              ? '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}'
-                              : 'Unavailable',
-                      detail: historyPending
-                          ? ' '
-                          : totalGainPct.isFinite
-                              ? '${totalGainPct >= 0 ? '+' : ''}${totalGainPct.toStringAsFixed(2)}%'
-                              : 'History does not cover this period',
-                      valueColor: historyPending
-                          ? colorScheme.onSurface
-                          : totalGain >= 0
-                              ? financialGainColor(context)
-                              : financialLossColor(context),
-                      icon: historyPending
-                          ? Icons.trending_flat_rounded
-                          : totalGain >= 0
-                              ? Icons.trending_up_rounded
-                              : Icons.trending_down_rounded,
+                      value: switch (true) {
+                        _ when historyPending => '—',
+                        _ => switch (true) {
+                            _ when totalGain.isFinite =>
+                              '${totalGain >= 0 ? '+' : ''}${fmtCurrency(totalGain)}',
+                            _ => 'Unavailable'
+                          }
+                      },
+                      detail: switch (true) {
+                        _ when historyPending => ' ',
+                        _ => switch (true) {
+                            _ when totalGainPct.isFinite =>
+                              '${totalGainPct >= 0 ? '+' : ''}${totalGainPct.toStringAsFixed(2)}%',
+                            _ => 'History does not cover this period'
+                          }
+                      },
+                      valueColor: switch (true) {
+                        _ when historyPending => colorScheme.onSurface,
+                        _ => totalGain >= 0
+                            ? financialGainColor(context)
+                            : financialLossColor(context)
+                      },
+                      icon: switch (true) {
+                        _ when historyPending => Icons.trending_flat_rounded,
+                        _ => totalGain >= 0
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded
+                      },
                     ),
                     _DesktopPortfolioMetric(
                       label: context.l10n.text('Positions'),

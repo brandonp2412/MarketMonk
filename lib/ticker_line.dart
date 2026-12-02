@@ -153,11 +153,12 @@ class TickerLine extends StatelessWidget {
             candles: candles,
             showCandlesticks: showCandlesticks,
             candleSelection: candleSelection,
-            candleTooltipTitle: showCandlesticks
-                ? (index) => index < datesList.length
-                    ? tooltipFormatter.format(datesList[index])
-                    : ''
-                : null,
+            candleTooltipTitle: switch (true) {
+              _ when showCandlesticks => (index) => index < datesList.length
+                  ? tooltipFormatter.format(datesList[index])
+                  : '',
+              _ => null
+            },
             candleTooltipRows: showCandlesticks
                 ? (index) {
                     final candle = candlesByColumn[index];
