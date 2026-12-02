@@ -52,3 +52,4 @@ android/build/
 /android/app/build/
 
 .wrangler/
+/AGENTS.md
