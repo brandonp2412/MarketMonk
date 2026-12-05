@@ -34,6 +34,7 @@ extension _PortfolioDesktopView on PortfolioPageState {
               _holdingReturn(firstPosition)?.percent ?? double.negativeInfinity,
             ),
           ));
+    _viPositions = byReturn;
     final currencyCount =
         positions.map((position) => position.nativeCurrency).toSet().length;
     final positionLabel = positions.length == 1 ? 'position' : 'positions';
@@ -59,18 +60,6 @@ extension _PortfolioDesktopView on PortfolioPageState {
                   leading: ProfilePicker(
                     key: const Key('portfolio-profile-picker'),
                     allowCombined: true,
-                    onExport: expandedActions
-                        ? null
-                        : () => runDetachedTask(
-                              _exportCsv(context, positions),
-                              'Failed to export portfolio CSV',
-                            ),
-                    onShare: !expandedActions && _supportsFileSharing
-                        ? () => runDetachedTask(
-                              _shareCsv(context, positions),
-                              'Failed to share portfolio CSV',
-                            )
-                        : null,
                   ),
                   actions: [
                     if (expandedActions) ...[
@@ -86,8 +75,7 @@ extension _PortfolioDesktopView on PortfolioPageState {
                         icon: const Icon(Icons.download_rounded),
                         label: Text(context.l10n.text('Export CSV')),
                       ),
-                      const SizedBox(width: 8),
-                      if (_supportsFileSharing) ...[
+                      if (_supportsFileSharing)
                         OutlinedButton.icon(
                           key: const Key('desktop-portfolio-share'),
                           onPressed: () => runDetachedTask(
@@ -97,8 +85,27 @@ extension _PortfolioDesktopView on PortfolioPageState {
                           icon: const Icon(Icons.share_rounded),
                           label: Text(context.l10n.text('Share CSV')),
                         ),
-                        const SizedBox(width: 8),
-                      ],
+                    ],
+                    if (!expandedActions) ...[
+                      IconButton(
+                        key: const Key('desktop-portfolio-export'),
+                        tooltip: context.l10n.text('Export CSV'),
+                        onPressed: () => runDetachedTask(
+                          _exportCsv(context, positions),
+                          'Failed to export portfolio CSV',
+                        ),
+                        icon: const Icon(Icons.download_rounded),
+                      ),
+                      if (_supportsFileSharing)
+                        IconButton(
+                          key: const Key('desktop-portfolio-share'),
+                          tooltip: context.l10n.text('Share CSV'),
+                          onPressed: () => runDetachedTask(
+                            _shareCsv(context, positions),
+                            'Failed to share portfolio CSV',
+                          ),
+                          icon: const Icon(Icons.share_rounded),
+                        ),
                     ],
                     Tooltip(
                       message: context.l10n.text('Refresh'),
@@ -107,8 +114,6 @@ extension _PortfolioDesktopView on PortfolioPageState {
                         icon: const Icon(Icons.refresh_rounded),
                       ),
                     ),
-                    if (settings.visibleCurrencies.length > 1)
-                      const SizedBox(width: 8),
                     if (inlineCurrencies)
                       const CurrencyButtons(
                         key: Key('portfolio-currency-buttons'),
@@ -437,6 +442,9 @@ extension _PortfolioDesktopView on PortfolioPageState {
                                       itemBuilder: (context, index) {
                                         final position = byReturn[index];
                                         return _DesktopReturnRow(
+                                          key: position.symbol == _viSymbol
+                                              ? _viRowKey
+                                              : null,
                                           position: position,
                                           periodReturn: _holdingReturn(
                                             position,

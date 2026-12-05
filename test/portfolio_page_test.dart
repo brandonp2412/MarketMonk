@@ -2599,6 +2599,19 @@ void main() {
       );
       await tester.pump();
 
+      if (size.width >= 840) {
+        debugDefaultTargetPlatformOverride = null;
+        expect(
+          find.byKey(const Key('desktop-portfolio-export')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('desktop-portfolio-share')),
+          shareSupported ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), null);
+        return;
+      }
       await tester.tap(find.byKey(const Key('portfolio-profile-picker')));
       await tester.pumpAndSettle();
       debugDefaultTargetPlatformOverride = null;

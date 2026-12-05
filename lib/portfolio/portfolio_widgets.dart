@@ -192,6 +192,7 @@ class _DesktopReturnRow extends StatelessWidget {
   final VoidCallback onTap;
 
   const _DesktopReturnRow({
+    super.key,
     required this.position,
     required this.periodReturn,
     required this.onTap,

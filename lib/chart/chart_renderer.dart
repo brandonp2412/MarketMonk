@@ -608,7 +608,7 @@ class _MarketLineChartRenderer extends ChartRenderer
     );
     final groupedSpacing = spacing * groupSize;
     final barWidth =
-        (groupedSpacing * 0.65 / max(1, seriesCount)).clamp(1.5, 8.0);
+        (groupedSpacing * 0.75 / max(1, seriesCount)).clamp(1.5, 32.0);
     for (var seriesIndex = 0; seriesIndex < seriesCount; seriesIndex++) {
       final source = [
         for (final candle in candles)

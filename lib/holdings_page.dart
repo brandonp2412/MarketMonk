@@ -164,7 +164,9 @@ class HoldingsPageState extends State<HoldingsPage>
   final _searchFocusNode = FocusNode();
   final List<_UndoEntry> _undoStack = [];
   bool _undoInProgress = false;
-  late final ViTarget _viTarget = ViTarget(
+  final _historyVi = ViTargetSlot();
+  late final ViTarget _viTarget = composeViTarget(_ownViTarget, _historyVi);
+  late final ViTarget _ownViTarget = ViTarget(
     requestSearch: () => _requestViSearch(),
     moveFocus: (delta) => _moveViFocus(delta),
     toggleSelect: () => _viToggleSelect(),
@@ -588,6 +590,7 @@ class HoldingsPageState extends State<HoldingsPage>
         ),
         summary: summary,
         ibkrTradeHistoryLoader: widget._ibkrTradeHistoryLoader,
+        viSlot: _historyVi,
         onClose: () => setState(() => _desktopHistorySummary = null),
       );
     }

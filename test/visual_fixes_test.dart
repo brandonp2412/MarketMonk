@@ -40,7 +40,7 @@ void main() {
     expect(tester.getSize(amount).width, lessThan(760));
     expect(
       tester.getRect(save).top,
-      greaterThan(tester.getRect(find.byType(ListView)).bottom),
+      greaterThan(tester.getRect(find.byType(ListView).first).bottom),
     );
     await tester.tap(find.text('Sell'));
     await tester.pumpAndSettle();

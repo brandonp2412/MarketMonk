@@ -8,6 +8,7 @@ import 'package:market_monk/desktop_context_menu.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/portfolio_returns.dart';
 import 'package:market_monk/utils.dart';
+import 'package:market_monk/vi_navigation.dart';
 
 /// Dense, desktop-only stock trade history. The compact mobile tiles live in
 /// TradeHistoryPage and remain independent of this layout.
@@ -28,6 +29,7 @@ class DesktopTradeHistory extends StatefulWidget {
   final Future<void> Function(Trade) onEditTrade;
   final Future<void> Function(Trade) onDeleteTrade;
   final Future<void> Function(Set<int>) onDeleteTrades;
+  final ViTargetSlot? viSlot;
 
   const DesktopTradeHistory({
     super.key,
@@ -47,6 +49,7 @@ class DesktopTradeHistory extends StatefulWidget {
     required this.onEditTrade,
     required this.onDeleteTrade,
     required this.onDeleteTrades,
+    this.viSlot,
   });
 
   @override
@@ -59,16 +62,88 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
   int _sortColumn = 0;
   bool _sortAscending = false;
   final Set<int> _selectedTradeIds = {};
+  List<Trade> _displayedTrades = const [];
+  int? _viTradeId;
+  final _viRowKey = GlobalKey();
+  late final ViTarget _viTarget = ViTarget(
+    requestSearch: () {},
+    moveFocus: _moveViFocus,
+    toggleSelect: _viToggleSelect,
+    deleteFocus: _viDelete,
+    back: () {
+      (widget.onBack ?? () => Navigator.of(context).maybePop())();
+      return true;
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viSlot?.target = _viTarget;
+  }
+
+  Trade? get _viTrade {
+    for (final trade in _displayedTrades) {
+      if (trade.id == _viTradeId) return trade;
+    }
+    return null;
+  }
+
+  void _moveViFocus(int delta) {
+    final current = _displayedTrades.indexWhere(
+      (trade) => trade.id == _viTradeId,
+    );
+    final next = viFocusIndex(current, delta, _displayedTrades.length);
+    if (next < 0) return;
+    setState(() => _viTradeId = _displayedTrades[next].id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final rowContext = _viRowKey.currentContext;
+      if (rowContext == null) return;
+      Scrollable.ensureVisible(
+        rowContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
+  }
+
+  void _viToggleSelect() {
+    final trade = _viTrade;
+    if (trade == null || widget.brokerManaged) return;
+    setState(() {
+      if (!_selectedTradeIds.remove(trade.id)) _selectedTradeIds.add(trade.id);
+    });
+  }
+
+  void _viDelete() {
+    final trade = _viTrade;
+    if (trade == null || widget.brokerManaged) return;
+    runDetachedTask(
+      _selectedTradeIds.contains(trade.id)
+          ? widget.onDeleteTrades(Set<int>.of(_selectedTradeIds))
+          : widget.onDeleteTrade(trade),
+      'Failed to delete trade',
+    );
+  }
 
   @override
   void didUpdateWidget(covariant DesktopTradeHistory oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viSlot, widget.viSlot)) {
+      if (identical(oldWidget.viSlot?.target, _viTarget)) {
+        oldWidget.viSlot?.target = null;
+      }
+      widget.viSlot?.target = _viTarget;
+    }
     final visibleIds = widget.trades.map((trade) => trade.id).toSet();
     _selectedTradeIds.removeWhere((id) => !visibleIds.contains(id));
   }
 
   @override
   void dispose() {
+    if (identical(widget.viSlot?.target, _viTarget)) {
+      widget.viSlot?.target = null;
+    }
     _tableHorizontalController.dispose();
     super.dispose();
   }
@@ -298,6 +373,9 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
         'desktop-trade-${trade.id}-${trade.tradeDate.microsecondsSinceEpoch}',
       ),
       color: WidgetStateProperty.resolveWith((states) {
+        if (trade.id == _viTradeId) {
+          return theme.colorScheme.primary.withValues(alpha: 0.12);
+        }
         if (states.contains(WidgetState.hovered)) {
           return theme.colorScheme.primary.withValues(alpha: 0.05);
         }
@@ -309,7 +387,10 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
             actions: actions,
             copyText: _tradeCopyText(trade),
             copyLabel: context.l10n.text('Copy trade'),
-            child: Text(DateFormat('dd MMM yyyy').format(trade.tradeDate)),
+            child: Text(
+              DateFormat('dd MMM yyyy').format(trade.tradeDate),
+              key: trade.id == _viTradeId ? _viRowKey : null,
+            ),
           ),
         ),
         DataCell(
@@ -356,31 +437,26 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
         DataCell(
           widget.brokerManaged
               ? const SizedBox(width: 36)
-              : PopupMenuButton<String>(
-                  key: ValueKey('desktop-trade-actions-${trade.id}'),
-                  tooltip: context.l10n.text('Trade actions'),
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (action) {
-                    if (action == 'edit') {
-                      runDetachedTask(
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: ValueKey('desktop-trade-edit-${trade.id}'),
+                      tooltip: context.l10n.text('Edit trade'),
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => runDetachedTask(
                         widget.onEditTrade(trade),
                         'Failed to edit trade',
-                      );
-                    } else {
-                      runDetachedTask(
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('desktop-trade-delete-${trade.id}'),
+                      tooltip: context.l10n.text('Delete trade'),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => runDetachedTask(
                         widget.onDeleteTrade(trade),
                         'Failed to delete trade',
-                      );
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Text(context.l10n.text('Edit trade')),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(context.l10n.text('Delete trade')),
+                      ),
                     ),
                   ],
                 ),
@@ -401,6 +477,7 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
         )
         .toList()
       ..sort(_compareTrades);
+    _displayedTrades = displayedTrades;
 
     return ListView(
       key: const Key('desktop-trade-history-content'),
@@ -416,14 +493,12 @@ class _DesktopTradeHistoryState extends State<DesktopTradeHistory> {
             onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
           ),
           actions: [
-            if (!widget.brokerManaged) ...[
-              const SizedBox(width: 16),
+            if (!widget.brokerManaged)
               FilledButton.icon(
                 onPressed: widget.onAddTrade,
                 icon: const Icon(Icons.add_rounded),
                 label: Text(context.l10n.text('Add trade')),
               ),
-            ],
           ],
         ),
         const SizedBox(height: 24),

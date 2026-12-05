@@ -9,6 +9,7 @@ class ViTarget {
     this.undoDelete,
     this.halfPageUp,
     this.halfPageDown,
+    this.back,
   });
 
   final VoidCallback requestSearch;
@@ -24,6 +25,29 @@ class ViTarget {
   final VoidCallback? halfPageUp;
 
   final VoidCallback? halfPageDown;
+
+  final bool Function()? back;
+}
+
+/// Lets a page embedded inside another page take over vi keys while shown.
+class ViTargetSlot {
+  ViTarget? target;
+}
+
+/// A target that forwards every key to [slot] while it holds a target and to
+/// [own] otherwise.
+ViTarget composeViTarget(ViTarget own, ViTargetSlot slot) {
+  ViTarget current() => slot.target ?? own;
+  return ViTarget(
+    requestSearch: () => current().requestSearch(),
+    moveFocus: (delta) => current().moveFocus(delta),
+    toggleSelect: () => current().toggleSelect?.call(),
+    deleteFocus: () => current().deleteFocus?.call(),
+    undoDelete: () => current().undoDelete?.call(),
+    halfPageUp: () => current().halfPageUp?.call(),
+    halfPageDown: () => current().halfPageDown?.call(),
+    back: () => (slot.target?.back ?? own.back)?.call() ?? false,
+  );
 }
 
 final class ViNavigation {
@@ -38,6 +62,8 @@ final class ViNavigation {
   VoidCallback? openSettings;
   bool Function()? closeSettings;
   void Function(int index)? selectTab;
+  bool Function()? tabCanPop;
+  VoidCallback? popTab;
   ViTarget? target;
   VoidCallback? fallbackSearch;
   void Function(int delta)? fallbackMoveFocus;

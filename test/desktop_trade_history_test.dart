@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/desktop_context_menu.dart';
 import 'package:market_monk/desktop_trade_history.dart';
+import 'package:market_monk/vi_navigation.dart';
 
 void main() {
   testWidgets('desktop trade history filters and sorts transaction rows',
@@ -124,5 +125,76 @@ void main() {
     await tester.tap(find.byKey(const Key('desktop-trade-delete-selected')));
     await tester.pumpAndSettle();
     expect(deletedIds, {1, 2});
+  });
+
+  testWidgets('trade rows use edit and delete icon buttons and vi target',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final trades = [
+      for (var id = 1; id <= 3; id++)
+        Trade(
+          id: id,
+          symbol: 'VOO',
+          name: 'Vanguard S&P 500',
+          quantity: 1,
+          price: 100,
+          tradeType: 'open',
+          tradeDate: DateTime(2026, 10, id),
+          realizedPL: 0,
+          commission: 0,
+          rawCurrency: 'USD',
+        ),
+    ];
+    final edited = <int>[];
+    final deleted = <int>[];
+    final deletedMany = <Set<int>>[];
+    var backCalls = 0;
+    final slot = ViTargetSlot();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DesktopTradeHistory(
+            viSlot: slot,
+            onBack: () => backCalls++,
+            symbol: 'VOO',
+            name: 'Vanguard S&P 500',
+            position: null,
+            trades: trades,
+            totalRealizedUsd: 0,
+            realizedToday: null,
+            totalGain: 0,
+            hasImportedRealized: false,
+            brokerManaged: false,
+            emptyState: const Text('Empty'),
+            onAddTrade: () {},
+            onEditTrade: (trade) async => edited.add(trade.id),
+            onDeleteTrade: (trade) async => deleted.add(trade.id),
+            onDeleteTrades: (ids) async => deletedMany.add(ids),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('desktop-trade-edit-2')));
+    await tester.tap(find.byKey(const ValueKey('desktop-trade-delete-3')));
+    expect(edited, [2]);
+    expect(deleted, [3]);
+
+    final target = slot.target!;
+    target.moveFocus(1);
+    await tester.pump();
+    target.moveFocus(1);
+    await tester.pump();
+    target.deleteFocus!();
+    expect(deleted.last, 2);
+    target.toggleSelect!();
+    await tester.pump();
+    target.deleteFocus!();
+    expect(deletedMany.single, {2});
+    expect(target.back!(), isTrue);
+    expect(backCalls, 1);
   });
 }

@@ -18,6 +18,7 @@ import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/sqlite_settings.dart';
 import 'package:market_monk/update_notice.dart';
 import 'package:market_monk/utils.dart';
+import 'package:market_monk/tab_navigator.dart';
 import 'package:market_monk/vi_navigation.dart';
 import 'package:market_monk/vi_overlay.dart';
 import 'package:market_monk/whats_new.dart';
@@ -243,9 +244,15 @@ class _MyHomePageState extends State<MyHomePage> {
   late int _currentIndex;
   bool _desktopSettingsSelected = false;
   bool _hasOpenedDesktopSettings = false;
+  bool? _wasDesktop;
   StreamSubscription<String>? _chartsFocusSubscription;
 
   static const _tabs = ['ChartPage', 'PortfolioPage', 'HoldingsPage'];
+  final _tabNavigators = List.generate(4, (_) => GlobalKey<NavigatorState>());
+
+  NavigatorState? get _activeTabNavigator =>
+      _tabNavigators[_desktopSettingsSelected ? _tabs.length : _currentIndex]
+          .currentState;
 
   @override
   void initState() {
@@ -261,6 +268,9 @@ class _MyHomePageState extends State<MyHomePage> {
     ViNavigation.instance.selectTab = _selectDesktopPage;
     ViNavigation.instance.fallbackSearch = _openViSearch;
     ViNavigation.instance.fallbackMoveFocus = _openViHoldingsFocus;
+    ViNavigation.instance.tabCanPop =
+        () => _activeTabNavigator?.canPop() ?? false;
+    ViNavigation.instance.popTab = () => _activeTabNavigator?.maybePop();
     WidgetsBinding.instance.addPostFrameCallback((_) => _showUpdateNotice());
   }
 
@@ -312,6 +322,8 @@ class _MyHomePageState extends State<MyHomePage> {
     ViNavigation.instance.selectTab = null;
     ViNavigation.instance.fallbackSearch = null;
     ViNavigation.instance.fallbackMoveFocus = null;
+    ViNavigation.instance.tabCanPop = null;
+    ViNavigation.instance.popTab = null;
     unawaited(_chartsFocusSubscription?.cancel());
     _pageController.dispose();
     _selectedPage.dispose();
@@ -412,7 +424,22 @@ class _MyHomePageState extends State<MyHomePage> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final desktop = constraints.maxWidth >= desktopLayoutBreakpoint;
+              if (_wasDesktop != null && _wasDesktop != desktop) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  if (!desktop && _desktopSettingsSelected) {
+                    setState(() => _desktopSettingsSelected = false);
+                  }
+                  if (_pageController.hasClients) {
+                    _pageController.jumpToPage(_currentIndex);
+                  }
+                });
+              }
+              _wasDesktop = desktop;
               final settingsVisible = _desktopSettingsSelected;
+              Widget wrap(Widget page, int tab) => desktop
+                  ? TabNavigator(navigatorKey: _tabNavigators[tab], child: page)
+                  : page;
               final pages = NotificationListener<ScrollEndNotification>(
                 onNotification: _onPageScrollEnd,
                 child: PageView(
@@ -423,18 +450,27 @@ class _MyHomePageState extends State<MyHomePage> {
                       : const PageScrollPhysics(),
                   onPageChanged: (index) => _selectedPage.value = index,
                   children: [
-                    !settingsVisible && _currentIndex == 0
-                        ? const ChartsPage()
-                        : const ChartsPage(isActive: false),
-                    !settingsVisible && _currentIndex == 1
-                        ? const PortfolioPage()
-                        : const PortfolioPage(isActive: false),
-                    !settingsVisible && _currentIndex == 2
-                        ? HoldingsPage(hasBottomDock: !desktop)
-                        : HoldingsPage(
-                            isActive: false,
-                            hasBottomDock: !desktop,
-                          ),
+                    wrap(
+                      !settingsVisible && _currentIndex == 0
+                          ? const ChartsPage()
+                          : const ChartsPage(isActive: false),
+                      0,
+                    ),
+                    wrap(
+                      !settingsVisible && _currentIndex == 1
+                          ? const PortfolioPage()
+                          : const PortfolioPage(isActive: false),
+                      1,
+                    ),
+                    wrap(
+                      !settingsVisible && _currentIndex == 2
+                          ? HoldingsPage(hasBottomDock: !desktop)
+                          : HoldingsPage(
+                              isActive: false,
+                              hasBottomDock: !desktop,
+                            ),
+                      2,
+                    ),
                   ],
                 ),
               );
@@ -446,9 +482,12 @@ class _MyHomePageState extends State<MyHomePage> {
                     children: [
                       pages,
                       if (_hasOpenedDesktopSettings)
-                        SettingsPage(
-                          isActive: settingsVisible,
-                          onClose: _closeSettings,
+                        wrap(
+                          SettingsPage(
+                            isActive: settingsVisible,
+                            onClose: _closeSettings,
+                          ),
+                          3,
                         )
                       else
                         const SizedBox.shrink(),

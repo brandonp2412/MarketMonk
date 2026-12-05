@@ -15,6 +15,7 @@ import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/temporal_currency_returns.dart';
 import 'package:market_monk/utils.dart';
+import 'package:market_monk/vi_navigation.dart';
 import 'package:provider/provider.dart';
 
 class TradeHistoryPage extends StatefulWidget {
@@ -22,12 +23,14 @@ class TradeHistoryPage extends StatefulWidget {
   final VoidCallback? onClose;
   final Future<IbkrTradeHistory> Function(IbkrAccountConfig)?
       ibkrTradeHistoryLoader;
+  final ViTargetSlot? viSlot;
 
   const TradeHistoryPage({
     super.key,
     required this.summary,
     this.onClose,
     this.ibkrTradeHistoryLoader,
+    this.viSlot,
   });
 
   @override
@@ -352,6 +355,7 @@ class _TradeHistoryPageState extends State<TradeHistoryPage> {
             child: switch (true) {
               _ when isDesktopLayout(context) => DesktopTradeHistory(
                   onBack: widget.onClose,
+                  viSlot: widget.viSlot,
                   symbol: symbol,
                   name: widget.summary.name,
                   position: position,

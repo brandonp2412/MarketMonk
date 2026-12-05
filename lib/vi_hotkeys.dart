@@ -59,6 +59,9 @@ void installDesktopViHotkeys(SettingsState settings) {
           FocusManager.instance.primaryFocus is! FocusScopeNode) return false;
     }
 
+    if (ViNavigation.instance.tabCanPop?.call() == true) {
+      return _handleOpenPage(action);
+    }
     final target = ViNavigation.instance.target;
     if (target == null) {
       switch (action) {
@@ -91,4 +94,31 @@ void installDesktopViHotkeys(SettingsState settings) {
     callback();
     return true;
   });
+}
+
+bool _handleOpenPage(ViAction action) {
+  final focus =
+      FocusManager.instance.primaryFocus ?? FocusManager.instance.rootScope;
+  switch (action) {
+    case ViAction.next:
+      focus.nextFocus();
+      return true;
+    case ViAction.previous:
+      focus.previousFocus();
+      return true;
+    case ViAction.search:
+      for (final node in FocusManager.instance.rootScope.traversalDescendants) {
+        final context = node.context;
+        if (context != null &&
+            (context.widget is EditableText ||
+                context.findAncestorWidgetOfExactType<EditableText>() !=
+                    null)) {
+          node.requestFocus();
+          return true;
+        }
+      }
+      return false;
+    default:
+      return false;
+  }
 }

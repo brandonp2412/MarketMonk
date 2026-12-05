@@ -16,6 +16,7 @@ import 'package:market_monk/database.dart';
 import 'package:market_monk/edit_ticker_page.dart';
 import 'package:market_monk/holdings_page.dart';
 import 'package:market_monk/main.dart' as app;
+import 'package:market_monk/manual_cash.dart';
 import 'package:market_monk/market_line_chart.dart';
 import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/portfolio_page.dart';
@@ -128,7 +129,31 @@ bool get _full => kIsWeb && Uri.base.queryParameters['gallery'] == 'full';
 
 enum TabBarState { chart, portfolio, holdings }
 
-Future<void> appWrapper(WidgetTester tester) async {
+Future<void> _seedCash() async {
+  for (final (label, rate, amount) in [
+    ('Emergency fund', 4.5, 12500.0),
+    ('Savings account', 3.8, 8200.0),
+  ]) {
+    final id = await testDatabase.into(testDatabase.manualCashHoldings).insert(
+          ManualCashHoldingsCompanion.insert(
+            profileId: 'profile-default',
+            currency: 'USD',
+            label: Value(label),
+            interestRate: Value(rate),
+          ),
+        );
+    await testDatabase.into(testDatabase.manualCashAdjustments).insert(
+          ManualCashAdjustmentsCompanion.insert(
+            holdingId: id,
+            day: cashDay(_mockToday.subtract(const Duration(days: 90))),
+            amount: amount,
+            isInterest: false,
+          ),
+        );
+  }
+}
+
+Future<void> appWrapper(WidgetTester tester, {bool cash = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   await seedTestSqlite({
     'theme': _theme == 'light' ? 'ThemeMode.light' : 'ThemeMode.dark',
@@ -148,6 +173,7 @@ Future<void> appWrapper(WidgetTester tester) async {
   allRatesFromUsd['USD'] = 1.0;
   await testDatabase.candles.insertAll(mockCandles);
   await testDatabase.trades.insertAll(mockTrades);
+  if (cash) await _seedCash();
 
   final settings = SettingsState(localCurrencyDetector: () async => 'USD');
   await settings.initialized;
@@ -203,6 +229,7 @@ Future<void> generateScreenshot({
   required TabBarState tabBarState,
   Future<void> Function(BuildContext context)? navigateToPage,
   Future<void> Function(WidgetTester)? interact,
+  bool cash = false,
 }) async {
   final requests = <Uri>[];
   final client = MockClient((request) async {
@@ -215,7 +242,7 @@ Future<void> generateScreenshot({
   });
   await http.runWithClient(
     () async {
-      await appWrapper(tester);
+      await appWrapper(tester, cash: cash);
       final chartFinder = find.byType(MarketLineChart);
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       while (!chartFinder.evaluate().any(
@@ -337,6 +364,7 @@ void main() {
     TabBarState tab, {
     Future<void> Function(BuildContext)? page,
     Future<void> Function(WidgetTester)? interact,
+    bool cash = false,
   }) {
     testWidgets(
       name,
@@ -347,6 +375,7 @@ void main() {
         tabBarState: tab,
         navigateToPage: page,
         interact: interact,
+        cash: cash,
       ),
     );
   }
@@ -437,6 +466,37 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> addCash(WidgetTester tester) async {
+    await tap(tester, 'holdings-add');
+    await tester.tap(find.text('Cash'));
+    await tester.pumpAndSettle();
+    for (final (label, value) in [
+      ('Label (optional)', 'Emergency fund'),
+      ('Annual rate (optional)', '4.5'),
+      ('Opening balance', '12500'),
+    ]) {
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, label))
+          .controller!
+          .text = value;
+      await tester.pump();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> manageCash(WidgetTester tester) async {
+    await tester.tap(find.text('Emergency fund'));
+    await tester.pumpAndSettle();
+    tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Amount'))
+        .controller!
+        .text = '500';
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
   Future<void> favorite(WidgetTester tester) async {
     final symbol = find
         .byWidgetPredicate((w) => w is FavoriteChartCard && w.symbol == 'NVDA')
@@ -467,6 +527,9 @@ void main() {
   shot('full-candlesticks', chart, interact: candles);
   shot('full-accounts', portfolio, page: accounts, interact: populatedAccounts);
   shot('full-add-trade', holdings, page: addTrade);
+  shot('full-add-cash', holdings, interact: addCash);
+  shot('full-cash-holdings', holdings, cash: true);
+  shot('full-manage-cash', holdings, interact: manageCash, cash: true);
   shot('full-sell-trade', holdings, page: ticker, interact: sellTrade);
   shot('full-historical-allocation', portfolio, interact: pastAllocation);
   shot(

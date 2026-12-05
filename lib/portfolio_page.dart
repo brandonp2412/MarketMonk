@@ -44,6 +44,7 @@ import 'package:market_monk/ticker_context_actions.dart';
 import 'package:market_monk/temporal_currency_returns.dart';
 import 'package:market_monk/trade_history_page.dart';
 import 'package:market_monk/utils.dart';
+import 'package:market_monk/vi_navigation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -212,7 +213,7 @@ class PortfolioPageState extends State<PortfolioPage>
     final ordered = [0, ...past];
     return PortfolioPeriodPicker(
       key: ValueKey('portfolio-period-$_lastAccount'),
-      loading: !_historyFailed && _periodHistoryIncomplete,
+      loading: widget.isActive && !_historyFailed && _periodHistoryIncomplete,
       labels: [
         for (final period in ordered)
           switch (true) {
@@ -244,6 +245,16 @@ class PortfolioPageState extends State<PortfolioPage>
   final _returnScrollController = ScrollController();
   String _lastAccount = '';
   SymbolSummary? _desktopHistorySummary;
+  final _historyVi = ViTargetSlot();
+  late final ViTarget _viTarget = composeViTarget(_ownViTarget, _historyVi);
+  late final ViTarget _ownViTarget = ViTarget(
+    requestSearch: () {},
+    moveFocus: _moveViFocus,
+    toggleSelect: _viOpenFocused,
+  );
+  List<Position> _viPositions = const [];
+  String? _viSymbol;
+  final _viRowKey = GlobalKey();
   int _lastIbkrRefreshVersion = -1;
   IbkrAccountConfig _lastIbkrConfig = const IbkrAccountConfig();
   final Map<(String, IbkrAccountConfig), Future<IbkrPortfolioSnapshot>>
@@ -261,9 +272,44 @@ class PortfolioPageState extends State<PortfolioPage>
     runDetachedTask(_loadChartFavorites(), 'Failed to load chart colors');
   }
 
+  void _syncViTarget() {
+    if (widget.isActive && isDesktopLayout(context)) {
+      ViNavigation.instance.target = _viTarget;
+    } else if (identical(ViNavigation.instance.target, _viTarget)) {
+      ViNavigation.instance.target = null;
+    }
+  }
+
+  void _moveViFocus(int delta) {
+    final index = _viPositions.indexWhere((p) => p.symbol == _viSymbol);
+    final next = viFocusIndex(index, delta, _viPositions.length);
+    if (next < 0) return;
+    _updateState(() => _viSymbol = _viPositions[next].symbol);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final rowContext = _viRowKey.currentContext;
+      if (rowContext == null) return;
+      ViNavigation.instance.focusedContext.value = rowContext;
+      Scrollable.ensureVisible(
+        rowContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
+  }
+
+  void _viOpenFocused() {
+    for (final position in _viPositions) {
+      if (position.symbol == _viSymbol) {
+        _openHoldingHistory(position);
+        return;
+      }
+    }
+  }
+
   @override
   void didUpdateWidget(covariant PortfolioPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncViTarget();
     if (oldWidget.isActive == widget.isActive) return;
 
     _retainBodyOnDeactivation = !widget.isActive;
@@ -286,6 +332,7 @@ class PortfolioPageState extends State<PortfolioPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncViTarget();
     final accounts = context.watch<AccountManager>();
     final account = accounts.activeAccount;
     final ibkrConfig = accounts.ibkrConfigFor(account);
@@ -345,6 +392,9 @@ class PortfolioPageState extends State<PortfolioPage>
 
   @override
   void dispose() {
+    if (identical(ViNavigation.instance.target, _viTarget)) {
+      ViNavigation.instance.target = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _allocationScrollController.dispose();
     _returnScrollController.dispose();
@@ -392,6 +442,7 @@ class PortfolioPageState extends State<PortfolioPage>
           TradeHistoryPage(
             key: ValueKey('portfolio-history-$_lastAccount-${summary.symbol}'),
             summary: summary,
+            viSlot: _historyVi,
             onClose: () => _updateState(() => _desktopHistorySummary = null),
           ),
       ],
