@@ -35,6 +35,13 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
   Future<List<_CombinedAccount>>? _history;
   String? _selectedSymbol;
   int _period = 0;
+  final _allocationScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _allocationScroll.dispose();
+    super.dispose();
+  }
 
   Future<_LoadedPortfolio> _loadCurrent(
     String name,
@@ -702,160 +709,285 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     }
 
     if (desktop) {
-      return ListView(
-        padding: desktopPagePadding,
-        children: [
-          DesktopPageHeader(
-            title: 'Combined · ${context.l10n.text('Portfolio')}',
-            subtitle: subtitle,
-            leading: const ProfilePicker(allowCombined: true),
-            actions: [_refreshButton(), const CurrencyButtons()],
-          ),
-          const SizedBox(height: 20),
-          picker,
-          const SizedBox(height: 12),
-          desktopMetricGrid(
-            minCardWidth: 270,
-            cards: [
-              _DesktopPortfolioMetric(
-                label: label,
-                value: displayTotal,
-                valueKey: const Key('combined-total-value'),
-                icon: Icons.account_balance_wallet_outlined,
-              ),
-              _DesktopPortfolioMetric(
-                label: context.l10n.text('Stock value'),
-                value: loading
-                    ? '—'
-                    : fmtCurrency(
-                        rows.where((row) => !row.isCash).fold<double>(
-                              0,
-                              (sum, row) => sum + row.value,
-                            ),
-                      ),
-                detail: cashLabel,
-                detailKey: const Key('combined-cash-value'),
-                icon: Icons.show_chart_rounded,
-              ),
-              _DesktopPortfolioMetric(
-                label: context.l10n
-                    .text(cutoff == null ? 'Unrealized P/L' : 'Total P/L'),
-                value: switch (true) {
-                  _ when historyPending => '—',
-                  _ => gain == null ? 'Unavailable' : fmtCurrency(gain)
-                },
-                detail:
-                    gainPct.isFinite ? '${gainPct.toStringAsFixed(2)}%' : null,
-                valueColor: switch (true) {
-                  _ when gain == null => null,
-                  _ => gain >= 0
-                      ? financialGainColor(context)
-                      : financialLossColor(context)
-                },
-                icon: Icons.trending_up_rounded,
-              ),
-              _DesktopPortfolioMetric(
-                label: context.l10n.text('Positions'),
-                value: loading
-                    ? '—'
-                    : rows.where((row) => !row.isCash).length.toString(),
-                icon: Icons.view_list_outlined,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.text('Allocation'),
-                    style: theme.textTheme.titleLarge,
+      final colorScheme = theme.colorScheme;
+      final stockValue = rows
+          .where((row) => !row.isCash)
+          .fold<double>(0, (sum, row) => sum + row.value);
+      final gainKnown = !historyPending && gain != null && gain.isFinite;
+      final holdingsList = Scrollbar(
+        controller: _allocationScroll,
+        child: ListView.separated(
+          controller: _allocationScroll,
+          padding: const EdgeInsets.only(right: 12),
+          itemCount: rows.length,
+          itemBuilder: holding,
+          separatorBuilder: (_, __) => const SizedBox(height: 14),
+        ),
+      );
+      Widget desktopChart(bool compact) {
+        if (loading || historyPending && rows.isEmpty) {
+          return chart;
+        }
+        if (rows.isEmpty) return chart;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            MarketDonutChart(
+              slices: [
+                for (var i = 0; i < rows.length; i++)
+                  MarketDonutSlice(
+                    value: rows[i].value,
+                    color: colors[i],
+                    label: rows[i].symbol.startsWith('cash:')
+                        ? rows[i].name
+                        : rows[i].symbol,
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: SizedBox(height: 260, child: chart)),
-                      Expanded(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: rows.length,
-                          itemBuilder: holding,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 14),
+              ],
+              selectedIndex: selected < 0 ? null : selected,
+              onSelectionChanged: select,
+              centerSpaceRadius: compact ? 48 : 72,
+              radius: compact ? 54 : 75,
+              selectedRadius: compact ? 60 : 90,
+            ),
+            IgnorePointer(
+              child: SizedBox(
+                width: compact ? 108 : 132,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      selected < 0
+                          ? context.l10n.text('Holdings')
+                          : rows[selected].symbol,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      selected < 0
+                          ? '${rows.length} ${context.l10n.text('positions')}'
+                          : fmtCurrency(rows[selected].value),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: SizedBox(
+            height: constraints.maxHeight < 840 ? 840 : constraints.maxHeight,
+            child: Padding(
+              padding: desktopPagePadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DesktopPageHeader(
+                    title: 'Combined · ${context.l10n.text('Portfolio')}',
+                    subtitle: subtitle,
+                    leading: const ProfilePicker(allowCombined: true),
+                    actions: [_refreshButton(), const CurrencyButtons()],
+                  ),
+                  const SizedBox(height: 20),
+                  picker,
+                  const SizedBox(height: 12),
+                  desktopMetricGrid(
+                    minCardWidth: 270,
+                    cards: [
+                      _DesktopPortfolioMetric(
+                        label: label,
+                        value: displayTotal,
+                        valueKey: const Key('combined-total-value'),
+                        icon: Icons.account_balance_wallet_outlined,
+                      ),
+                      _DesktopPortfolioMetric(
+                        label: context.l10n.text('Stock value'),
+                        value: loading || historyPending
+                            ? '—'
+                            : fmtCurrency(stockValue),
+                        detail: loading || historyPending
+                            ? 'Cash: —'
+                            : cash == null
+                                ? cashLabel
+                                : 'Cash · ${fmtCurrency(cash)}',
+                        detailKey: const Key('combined-cash-value'),
+                        icon: Icons.show_chart_rounded,
+                      ),
+                      _DesktopPortfolioMetric(
+                        label: context.l10n.text(
+                          cutoff == null ? 'Unrealized P/L' : 'Total P/L',
                         ),
+                        value: historyPending
+                            ? '—'
+                            : gainKnown
+                                ? '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}'
+                                : 'Unavailable',
+                        detail: historyPending
+                            ? ' '
+                            : gainPct.isFinite
+                                ? '${gainPct >= 0 ? '+' : ''}${gainPct.toStringAsFixed(2)}%'
+                                : 'History does not cover this period',
+                        valueColor: !gainKnown
+                            ? colorScheme.onSurface
+                            : gain >= 0
+                                ? financialGainColor(context)
+                                : financialLossColor(context),
+                        icon: !gainKnown
+                            ? Icons.trending_flat_rounded
+                            : gain >= 0
+                                ? Icons.trending_up_rounded
+                                : Icons.trending_down_rounded,
+                      ),
+                      _DesktopPortfolioMetric(
+                        label: context.l10n.text('Positions'),
+                        value: loading || historyPending
+                            ? '—'
+                            : rows
+                                .where((row) => !row.isCash)
+                                .length
+                                .toString(),
+                        detail: cutoff == null
+                            ? context.l10n.text('Currently open')
+                            : 'Held on this date',
+                        icon: Icons.view_list_outlined,
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.text('Allocation'),
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              cutoff == null
+                                  ? context.l10n.text(
+                                      'How your portfolio is distributed',
+                                    )
+                                  : DateFormat.yMMMd().format(cutoff),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, box) {
+                                  final compact = box.maxWidth < 600;
+                                  final donut = Center(
+                                    child: AspectRatio(
+                                      aspectRatio: 1,
+                                      child: desktopChart(compact),
+                                    ),
+                                  );
+                                  if (compact) {
+                                    return Column(
+                                      children: [
+                                        SizedBox(height: 220, child: donut),
+                                        const SizedBox(height: 14),
+                                        Expanded(child: holdingsList),
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    children: [
+                                      Expanded(flex: 5, child: donut),
+                                      const SizedBox(width: 28),
+                                      Expanded(flex: 6, child: holdingsList),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: bottomNavScrollClearance),
-        ],
+        ),
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _SummaryCard(
-                displayTotal: displayTotal,
-                totalLabel: label,
-                totalGain: gain ?? double.nan,
-                totalGainPct: gainPct,
-                historyPending: historyPending,
-                valueKey: const Key('combined-total-value'),
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _SummaryCard(
+                  displayTotal: displayTotal,
+                  totalLabel: label,
+                  totalGain: gain ?? double.nan,
+                  totalGainPct: gainPct,
+                  historyPending: historyPending,
+                  valueKey: const Key('combined-total-value'),
+                ),
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(36, 8, 36, 0),
-              child: Wrap(
-                spacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(subtitle),
-                  Text(cashLabel, key: const Key('combined-cash-value')),
-                ],
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(36, 8, 36, 0),
+                child: Wrap(
+                  spacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(subtitle),
+                    Text(cashLabel, key: const Key('combined-cash-value')),
+                  ],
+                ),
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(36, 12, 36, 8),
-              child: picker,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(36, 12, 36, 8),
+                child: picker,
+              ),
             ),
-          ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _PieHeaderDelegate(
-              height: 260,
-              backgroundColor: theme.scaffoldBackgroundColor,
-              child: chart,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PieHeaderDelegate(
+                height: 260,
+                backgroundColor: theme.scaffoldBackgroundColor,
+                child: chart,
+              ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList.builder(
-              itemCount: rows.length,
-              itemBuilder: holding,
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList.builder(
+                itemCount: rows.length,
+                itemBuilder: holding,
+              ),
             ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: bottomNavScrollClearance),
-          ),
-        ],
+            const SliverToBoxAdapter(
+              child: SizedBox(height: bottomNavScrollClearance),
+            ),
+          ],
+        ),
       ),
     );
   }
