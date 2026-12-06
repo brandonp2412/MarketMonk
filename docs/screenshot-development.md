@@ -17,5 +17,5 @@ the fixture controls navigation, sample data and screenshot timing. The launcher
 avoids rebuilding the same fixture for every viewport (`flutter drive` does not
 support reusing a prebuilt web app). Status-bar compositing, PNG validation and
 gallery assembly are also Dart. The capture output contains the eight store
-screenshots and nineteen full screenshots per profile/theme.
+screenshots and sixteen full screenshots per profile/theme.
 

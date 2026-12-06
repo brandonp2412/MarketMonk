@@ -115,15 +115,9 @@ class _ViOverlayState extends State<ViOverlay> {
       final editing = focus?.widget is EditableText ||
           focus?.findAncestorWidgetOfExactType<EditableText>() != null;
       FocusManager.instance.primaryFocus?.unfocus();
-      if (!editing && ModalRouteTracker.instance.modalDepth == 0) {
-        final navigation = ViNavigation.instance;
-        if (navigation.tabCanPop?.call() == true) {
-          navigation.popTab?.call();
-          return true;
-        }
-        if (navigation.target?.back?.call() == true) return true;
-        if (navigation.closeSettings?.call() == true) return true;
-      }
+      if (!editing &&
+          ModalRouteTracker.instance.modalDepth == 0 &&
+          ViNavigation.instance.closeSettings?.call() == true) return true;
       return false;
     }
     if (_help) {

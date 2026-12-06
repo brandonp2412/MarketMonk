@@ -279,362 +279,328 @@ class _EditTickerPageState extends State<EditTickerPage> {
       );
     }
 
-    final formFields = <Widget>[
-      Padding(
-        padding: EdgeInsets.zero,
-        child: Autocomplete<String>(
-          optionsBuilder: (TextEditingValue textEditingValue) async {
-            final results = await _yahooApi.searchTickers(
-              textEditingValue.text,
-            );
-            return results.map(
-              (result) => '${result.symbol} (${result.longname})',
-            );
-          },
-          initialValue: symbol.value,
-          onSelected: (value) async {
-            setStream();
-            setState(() {
-              loading = true;
-            });
-            final tickerSymbol = value.split(' ').first;
-            try {
-              await syncCandles(
-                tickerSymbol,
-                requiredFrom: _requiredCandleStart(),
-              );
-              await fetchSymbolCurrencyAndRate(tickerSymbol);
-              quoteUnit.text = rawCurrencyFromMetadata(
-                    await marketDataDatabase.readSymbolMetadata(
-                      canonicalMarketSymbol(tickerSymbol),
-                    ),
-                  ) ??
-                  '';
-            } catch (error, stackTrace) {
-              talker.handle(
-                error,
-                stackTrace,
-                'Failed to sync selected ticker',
-              );
-              if (context.mounted) toast(context, error.toString());
-            } finally {
-              if (mounted) {
-                setState(() {
-                  loading = false;
-                  _nativeCurrency = symbolCurrency(tickerSymbol);
-                });
-              }
-            }
-
-            if (!mounted) return;
-            final results = await stream?.first;
-            if (!mounted || results == null || results.isEmpty) return;
-            price.text = results.last.candle.close.value.toStringAsFixed(2);
-          },
-          fieldViewBuilder: (
-            BuildContext context,
-            TextEditingController fieldTextEditingController,
-            FocusNode fieldFocusNode,
-            VoidCallback onFieldSubmitted,
-          ) {
-            if (!identical(
-              symbol,
-              fieldTextEditingController,
-            )) {
-              if (_ownsSymbolController) symbol.dispose();
-              symbol = fieldTextEditingController;
-              _ownsSymbolController = false;
-            }
-            autocomplete = fieldFocusNode;
-            Widget leading = const Padding(
-              padding: EdgeInsets.only(left: 16.0, right: 8.0),
-              child: Icon(Icons.search),
-            );
-
-            return SearchBar(
-              side: isDesktopLayout(context)
-                  ? const WidgetStatePropertyAll(
-                      BorderSide.none,
-                    )
-                  : null,
-              trailing: getTrailing,
-              controller: fieldTextEditingController,
-              leading: leading,
-              focusNode: fieldFocusNode,
-              hintText: context.l10n.text('Search...'),
-              onTap: () => selectAll(symbol),
-              textInputAction: TextInputAction.next,
-              onSubmitted: (text) async {
-                selectAll(amount);
-                symbol.text = text.toUpperCase();
-                setStream();
-
-                setState(() {
-                  loading = true;
-                });
-                final tickerSymbol = text.split(' ').first;
-                try {
-                  await syncCandles(
-                    tickerSymbol,
-                    requiredFrom: _requiredCandleStart(),
-                  );
-                  await fetchSymbolCurrencyAndRate(
-                    tickerSymbol,
-                  );
-                  quoteUnit.text = rawCurrencyFromMetadata(
-                        await marketDataDatabase.readSymbolMetadata(
-                          canonicalMarketSymbol(tickerSymbol),
-                        ),
-                      ) ??
-                      '';
-                } catch (error, stackTrace) {
-                  if (context.mounted) toast(context, error.toString());
-                  talker.handle(
-                    error,
-                    stackTrace,
-                    'Failed to sync entered ticker',
-                  );
-                } finally {
-                  if (mounted) {
-                    setState(() {
-                      loading = false;
-                      _nativeCurrency = symbolCurrency(
-                        tickerSymbol,
-                      );
-                    });
-                  }
-                }
-              },
-            );
-          },
-        ),
-      ),
-      const SizedBox(height: 12),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(
-              value: false,
-              label: Text(context.l10n.text('Buy')),
-              icon: Icon(Icons.arrow_downward),
-            ),
-            ButtonSegment(
-              value: true,
-              label: Text(context.l10n.text('Sell')),
-              icon: Icon(Icons.arrow_upward),
-            ),
-          ],
-          selected: {_isSell},
-          onSelectionChanged: (selection) =>
-              setState(() => _isSell = selection.first),
-        ),
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: amount,
-        decoration: InputDecoration(
-          labelText: context.l10n.text('Amount'),
-        ),
-        onTap: () => selectAll(amount),
-        onSubmitted: (value) => selectAll(price),
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.next,
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: price,
-        decoration: InputDecoration(
-          labelText: 'Price',
-        ),
-        onTap: () => selectAll(price),
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.next,
-        onSubmitted: (value) async {
-          if (autoSetPrice) return;
-          final enteredPrice = double.tryParse(price.text.trim());
-          if (enteredPrice == null ||
-              !enteredPrice.isFinite ||
-              enteredPrice <= 0) {
-            return;
-          }
-          final tickerSymbol = canonicalMarketSymbol(
-            symbol.text.split(' ').first,
-          );
-          await syncCandles(
-            tickerSymbol,
-            requiredFrom: _purchasedDate.subtract(
-              const Duration(days: 7),
-            ),
-          );
-          final closest = await findClosestPrice(
-            enteredPrice,
-            tickerSymbol,
-          );
-
-          if (!mounted || closest == null) return;
-          setState(() {
-            _purchasedDate = closest.date;
-            purchasedAt.text = _dateDisplay.format(closest.date);
-            autoSetCreated = true;
-          });
-        },
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: quoteUnit,
-        decoration: const InputDecoration(
-          labelText: 'Quote currency',
-        ),
-        textCapitalization: TextCapitalization.characters,
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: purchasedAt,
-        decoration: InputDecoration(
-          labelText: context.l10n.text('Trade date'),
-          suffixIcon: const Icon(Icons.today),
-        ),
-        readOnly: true,
-        onTap: () async {
-          final DateTime? date = await showDatePicker(
-            context: context,
-            initialDate: _purchasedDate,
-            firstDate: DateTime(0),
-            lastDate: DateTime.now(),
-          );
-          if (!mounted || date == null) return;
-          setState(() {
-            _purchasedDate = date;
-            purchasedAt.text = _dateDisplay.format(date);
-          });
-          setStream();
-
-          if (autoSetCreated) return;
-          final tickerSymbol = canonicalMarketSymbol(
-            symbol.text.split(' ').first,
-          );
-          await syncCandles(
-            tickerSymbol,
-            requiredFrom: date.subtract(const Duration(days: 7)),
-          );
-          final closest = await findClosestDate(date, tickerSymbol);
-          if (!mounted || closest == null) return;
-          setState(() {
-            price.text = closest.close.toStringAsFixed(2);
-            autoSetPrice = true;
-            _purchasedDate = closest.date;
-            purchasedAt.text = _dateDisplay.format(closest.date);
-          });
-        },
-      ),
-    ];
-    final rangeSelector = Wrap(
-      children: [
-        Tooltip(
-          message: context.l10n.text(
-            'Show the last 5 days of prices',
-          ),
-          child: OutlinedButton(
-            onPressed: () {
-              setState(() {
-                days = 5;
-                years = 0;
-                months = 0;
-              });
-              setStream();
-              runDetachedTask(
-                _syncVisibleRange(),
-                'Failed to backfill trade chart range',
-              );
-            },
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(
-                color: days == 5
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-              ),
-            ),
-            child: const Text("5d"),
-          ),
-        ),
-        ...monthButtons,
-        ...yearButtons,
-      ],
-    );
-    final chart = StreamBuilder(stream: stream, builder: chartBuilder);
-
     return Scaffold(
       appBar: adaptiveAppBar(context, title: context.l10n.text('Add trade')),
-      body: Theme(
-        data: Theme.of(context).copyWith(
-          inputDecorationTheme: const InputDecorationTheme(
-            border: OutlineInputBorder(),
-          ),
-          searchBarTheme: const SearchBarThemeData(
-            elevation: WidgetStatePropertyAll(0),
-          ),
-        ),
-        child: Padding(
-          padding: isDesktopLayout(context)
-              ? desktopPagePadding
-              : const EdgeInsets.all(16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 720) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 380,
-                      child: ListView(children: formFields),
-                    ),
-                    const SizedBox(width: 32),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          rangeSelector,
-                          const SizedBox(height: 8),
-                          chart,
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(
+            padding: isDesktopLayout(context)
+                ? desktopPagePadding
+                : const EdgeInsets.all(16),
+            child: material.Column(
+              children: [
+                Expanded(
                   child: ListView(
                     children: [
-                      ...formFields,
-                      const SizedBox(height: 16),
-                      rangeSelector,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                        child: Autocomplete<String>(
+                          optionsBuilder:
+                              (TextEditingValue textEditingValue) async {
+                            final results = await _yahooApi.searchTickers(
+                              textEditingValue.text,
+                            );
+                            return results.map(
+                              (result) =>
+                                  '${result.symbol} (${result.longname})',
+                            );
+                          },
+                          initialValue: symbol.value,
+                          onSelected: (value) async {
+                            setStream();
+                            setState(() {
+                              loading = true;
+                            });
+                            final tickerSymbol = value.split(' ').first;
+                            try {
+                              await syncCandles(
+                                tickerSymbol,
+                                requiredFrom: _requiredCandleStart(),
+                              );
+                              await fetchSymbolCurrencyAndRate(tickerSymbol);
+                              quoteUnit.text = rawCurrencyFromMetadata(
+                                    await marketDataDatabase.readSymbolMetadata(
+                                      canonicalMarketSymbol(tickerSymbol),
+                                    ),
+                                  ) ??
+                                  '';
+                            } catch (error, stackTrace) {
+                              talker.handle(
+                                error,
+                                stackTrace,
+                                'Failed to sync selected ticker',
+                              );
+                              if (context.mounted)
+                                toast(context, error.toString());
+                            } finally {
+                              if (mounted) {
+                                setState(() {
+                                  loading = false;
+                                  _nativeCurrency =
+                                      symbolCurrency(tickerSymbol);
+                                });
+                              }
+                            }
+
+                            if (!mounted) return;
+                            final results = await stream?.first;
+                            if (!mounted || results == null || results.isEmpty)
+                              return;
+                            price.text = results.last.candle.close.value
+                                .toStringAsFixed(2);
+                          },
+                          fieldViewBuilder: (
+                            BuildContext context,
+                            TextEditingController fieldTextEditingController,
+                            FocusNode fieldFocusNode,
+                            VoidCallback onFieldSubmitted,
+                          ) {
+                            if (!identical(
+                              symbol,
+                              fieldTextEditingController,
+                            )) {
+                              if (_ownsSymbolController) symbol.dispose();
+                              symbol = fieldTextEditingController;
+                              _ownsSymbolController = false;
+                            }
+                            autocomplete = fieldFocusNode;
+                            Widget leading = const Padding(
+                              padding: EdgeInsets.only(left: 16.0, right: 8.0),
+                              child: Icon(Icons.search),
+                            );
+
+                            return SearchBar(
+                              side: isDesktopLayout(context)
+                                  ? const WidgetStatePropertyAll(
+                                      BorderSide.none,
+                                    )
+                                  : null,
+                              trailing: getTrailing,
+                              controller: fieldTextEditingController,
+                              leading: leading,
+                              focusNode: fieldFocusNode,
+                              hintText: context.l10n.text('Search...'),
+                              onTap: () => selectAll(symbol),
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (text) async {
+                                selectAll(amount);
+                                symbol.text = text.toUpperCase();
+                                setStream();
+
+                                setState(() {
+                                  loading = true;
+                                });
+                                final tickerSymbol = text.split(' ').first;
+                                try {
+                                  await syncCandles(
+                                    tickerSymbol,
+                                    requiredFrom: _requiredCandleStart(),
+                                  );
+                                  await fetchSymbolCurrencyAndRate(
+                                    tickerSymbol,
+                                  );
+                                  quoteUnit.text = rawCurrencyFromMetadata(
+                                        await marketDataDatabase
+                                            .readSymbolMetadata(
+                                          canonicalMarketSymbol(tickerSymbol),
+                                        ),
+                                      ) ??
+                                      '';
+                                } catch (error, stackTrace) {
+                                  if (context.mounted)
+                                    toast(context, error.toString());
+                                  talker.handle(
+                                    error,
+                                    stackTrace,
+                                    'Failed to sync entered ticker',
+                                  );
+                                } finally {
+                                  if (mounted) {
+                                    setState(() {
+                                      loading = false;
+                                      _nativeCurrency = symbolCurrency(
+                                        tickerSymbol,
+                                      );
+                                    });
+                                  }
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<bool>(
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(context.l10n.text('Buy')),
+                            icon: Icon(Icons.arrow_downward),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(context.l10n.text('Sell')),
+                            icon: Icon(Icons.arrow_upward),
+                          ),
+                        ],
+                        selected: {_isSell},
+                        onSelectionChanged: (selection) =>
+                            setState(() => _isSell = selection.first),
+                      ),
                       const SizedBox(height: 8),
-                      chart,
+                      TextField(
+                        controller: amount,
+                        decoration: InputDecoration(
+                          labelText: context.l10n.text('Amount'),
+                        ),
+                        onTap: () => selectAll(amount),
+                        onSubmitted: (value) => selectAll(price),
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: price,
+                        decoration: InputDecoration(
+                          labelText: 'Price',
+                        ),
+                        onTap: () => selectAll(price),
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (value) async {
+                          if (autoSetPrice) return;
+                          final enteredPrice =
+                              double.tryParse(price.text.trim());
+                          if (enteredPrice == null ||
+                              !enteredPrice.isFinite ||
+                              enteredPrice <= 0) {
+                            return;
+                          }
+                          final tickerSymbol = canonicalMarketSymbol(
+                            symbol.text.split(' ').first,
+                          );
+                          await syncCandles(
+                            tickerSymbol,
+                            requiredFrom: _purchasedDate.subtract(
+                              const Duration(days: 7),
+                            ),
+                          );
+                          final closest = await findClosestPrice(
+                            enteredPrice,
+                            tickerSymbol,
+                          );
+
+                          if (!mounted || closest == null) return;
+                          setState(() {
+                            _purchasedDate = closest.date;
+                            purchasedAt.text =
+                                _dateDisplay.format(closest.date);
+                            autoSetCreated = true;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: quoteUnit,
+                        decoration: const InputDecoration(
+                          labelText: 'Quote currency',
+                        ),
+                        textCapitalization: TextCapitalization.characters,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: purchasedAt,
+                        decoration: InputDecoration(
+                          labelText: context.l10n.text('Trade date'),
+                          suffixIcon: const Icon(Icons.today),
+                        ),
+                        readOnly: true,
+                        onTap: () async {
+                          final DateTime? date = await showDatePicker(
+                            context: context,
+                            initialDate: _purchasedDate,
+                            firstDate: DateTime(0),
+                            lastDate: DateTime.now(),
+                          );
+                          if (!mounted || date == null) return;
+                          setState(() {
+                            _purchasedDate = date;
+                            purchasedAt.text = _dateDisplay.format(date);
+                          });
+                          setStream();
+
+                          if (autoSetCreated) return;
+                          final tickerSymbol = canonicalMarketSymbol(
+                            symbol.text.split(' ').first,
+                          );
+                          await syncCandles(
+                            tickerSymbol,
+                            requiredFrom:
+                                date.subtract(const Duration(days: 7)),
+                          );
+                          final closest =
+                              await findClosestDate(date, tickerSymbol);
+                          if (!mounted || closest == null) return;
+                          setState(() {
+                            price.text = closest.close.toStringAsFixed(2);
+                            autoSetPrice = true;
+                            _purchasedDate = closest.date;
+                            purchasedAt.text =
+                                _dateDisplay.format(closest.date);
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        children: [
+                          Tooltip(
+                            message: context.l10n.text(
+                              'Show the last 5 days of prices',
+                            ),
+                            child: OutlinedButton(
+                              onPressed: () {
+                                setState(() {
+                                  days = 5;
+                                  years = 0;
+                                  months = 0;
+                                });
+                                setStream();
+                                runDetachedTask(
+                                  _syncVisibleRange(),
+                                  'Failed to backfill trade chart range',
+                                );
+                              },
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: days == 5
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: const Text("5d"),
+                            ),
+                          ),
+                          ...monthButtons,
+                          ...yearButtons,
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      StreamBuilder(stream: stream, builder: chartBuilder),
                     ],
                   ),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: SafeArea(
-        minimum: isDesktopLayout(context)
-            ? EdgeInsets.fromLTRB(
-                desktopPagePadding.left,
-                4,
-                desktopPagePadding.right,
-                24,
-              )
-            : const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        minimum: const EdgeInsets.fromLTRB(16, 4, 16, 12),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isDesktopLayout(context) ? double.infinity : 728,
-            ),
+            constraints: const BoxConstraints(maxWidth: 728),
             child: Align(
               alignment: Alignment.centerRight,
               heightFactor: 1,

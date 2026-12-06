@@ -125,11 +125,7 @@ class DesktopPageHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (actions.isNotEmpty) const SizedBox(width: 16),
-          for (var index = 0; index < actions.length; index++) ...[
-            if (index > 0) const SizedBox(width: 8),
-            actions[index],
-          ],
+          ...actions,
         ],
       ),
     );

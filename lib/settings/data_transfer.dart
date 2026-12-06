@@ -363,7 +363,7 @@ abstract final class SettingsDataTransfer {
       ),
     );
     unawaited(
-      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      Navigator.of(context).pushAndRemoveUntil(
         adaptivePageRoute(context, builder: (_) => const MyHomePage()),
         (_) => false,
       ),

@@ -42,7 +42,7 @@ void main() {
     expect(profiles.length, 4);
     expect(themes.length, 3);
     expect(expectedNames('store').length, 8);
-    expect(expectedNames('light').length, 19);
+    expect(expectedNames('light').length, 16);
     expect(expectedNames('dark'), contains('full-buy-trade.png'));
   });
 }
