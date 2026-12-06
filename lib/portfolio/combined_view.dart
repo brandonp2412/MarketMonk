@@ -280,22 +280,33 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
           FutureBuilder<List<_LoadedPortfolio>>(
         future: _current,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done ||
-              snapshot.hasError ||
-              snapshot.data!.isEmpty) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return Scaffold(
+              body: _buildPortfolio(
+                rows: const [],
+                periods: const [0],
+                period: 0,
+                cutoff: null,
+                historyPending: true,
+                loading: true,
+                accountCount: names.length,
+                total: null,
+                cash: null,
+                gain: null,
+                gainPct: double.nan,
+              ),
+            );
+          }
+          if (snapshot.hasError || snapshot.data!.isEmpty) {
             return _UnavailablePortfolio(
               profile: 'Combined',
               onRefresh: _refresh,
               child: Center(
-                child: switch (true) {
-                  _ when snapshot.connectionState != ConnectionState.done =>
-                    const CircularProgressIndicator(),
-                  _ => Text(
-                      snapshot.hasError
-                          ? 'Couldn’t load portfolio'
-                          : 'No visible accounts',
-                    )
-                },
+                child: Text(
+                  snapshot.hasError
+                      ? 'Couldn’t load portfolio'
+                      : 'No visible accounts',
+                ),
               ),
             );
           }
@@ -591,6 +602,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     required int period,
     required DateTime? cutoff,
     required bool historyPending,
+    bool loading = false,
     required int accountCount,
     required double? total,
     required double? cash,
@@ -602,10 +614,15 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     final now = DateTime.now();
     final label =
         cutoff == null ? 'Total value' : DateFormat.yMMMd().format(cutoff);
-    final displayTotal = total == null ? 'Unavailable' : fmtCurrency(total);
+    final displayTotal = loading
+        ? '—'
+        : total == null
+            ? 'Unavailable'
+            : fmtCurrency(total);
     final subtitle = '$accountCount accounts · Read only';
-    final cashLabel =
-        'Cash: ${cash == null ? 'Unavailable' : fmtCurrency(cash)}';
+    final cashLabel = loading
+        ? 'Cash: —'
+        : 'Cash: ${cash == null ? 'Unavailable' : fmtCurrency(cash)}';
     final picker = PortfolioPeriodPicker(
       loading: historyPending,
       labels: [
@@ -631,6 +648,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
           _selectedSymbol = index == null ? null : rows[index].symbol;
         });
     final chart = switch (true) {
+      _ when loading => const Center(child: CircularProgressIndicator()),
       _ when rows.isEmpty => (total != null && total > 0 || historyPending
           ? const SizedBox.shrink()
           : const Center(child: Text('No holdings on this date'))),
@@ -707,12 +725,14 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               ),
               _DesktopPortfolioMetric(
                 label: context.l10n.text('Stock value'),
-                value: fmtCurrency(
-                  rows.where((row) => !row.isCash).fold<double>(
-                        0,
-                        (sum, row) => sum + row.value,
+                value: loading
+                    ? '—'
+                    : fmtCurrency(
+                        rows.where((row) => !row.isCash).fold<double>(
+                              0,
+                              (sum, row) => sum + row.value,
+                            ),
                       ),
-                ),
                 detail: cashLabel,
                 detailKey: const Key('combined-cash-value'),
                 icon: Icons.show_chart_rounded,
@@ -736,7 +756,9 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               ),
               _DesktopPortfolioMetric(
                 label: context.l10n.text('Positions'),
-                value: rows.where((row) => !row.isCash).length.toString(),
+                value: loading
+                    ? '—'
+                    : rows.where((row) => !row.isCash).length.toString(),
                 icon: Icons.view_list_outlined,
               ),
             ],
