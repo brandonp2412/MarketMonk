@@ -1,0 +1,1 @@
+MarketMonk now runs in the browser with local storage and market data. Backups export as portable SQLite on every platform, and imported display currency applies right away. Combined portfolio view, improved portfolio accounting, a cleaner trade editor, trade history dates on their own line, and more Vi-style navigation.
