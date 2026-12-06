@@ -621,15 +621,11 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     final now = DateTime.now();
     final label =
         cutoff == null ? 'Total value' : DateFormat.yMMMd().format(cutoff);
-    final displayTotal = loading
-        ? '—'
-        : total == null
-            ? 'Unavailable'
-            : fmtCurrency(total);
+    final totalText = total == null ? 'Unavailable' : fmtCurrency(total);
+    final displayTotal = loading ? '—' : totalText;
     final subtitle = '$accountCount accounts · Read only';
-    final cashLabel = loading
-        ? 'Cash: —'
-        : 'Cash: ${cash == null ? 'Unavailable' : fmtCurrency(cash)}';
+    final cashText = cash == null ? 'Unavailable' : fmtCurrency(cash);
+    final cashLabel = loading ? 'Cash: —' : 'Cash: $cashText';
     final picker = PortfolioPeriodPicker(
       loading: historyPending,
       labels: [
@@ -782,6 +778,43 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
         );
       }
 
+      final String cashDetail;
+      if (loading || historyPending) {
+        cashDetail = 'Cash: —';
+      } else if (cash == null) {
+        cashDetail = cashLabel;
+      } else {
+        cashDetail = 'Cash · ${fmtCurrency(cash)}';
+      }
+      final String gainValue;
+      if (historyPending) {
+        gainValue = '—';
+      } else if (gainKnown) {
+        gainValue = '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}';
+      } else {
+        gainValue = 'Unavailable';
+      }
+      final String gainDetail;
+      if (historyPending) {
+        gainDetail = ' ';
+      } else if (gainPct.isFinite) {
+        gainDetail = '${gainPct >= 0 ? '+' : ''}${gainPct.toStringAsFixed(2)}%';
+      } else {
+        gainDetail = 'History does not cover this period';
+      }
+      final Color gainColor;
+      final IconData gainIcon;
+      if (!gainKnown) {
+        gainColor = colorScheme.onSurface;
+        gainIcon = Icons.trending_flat_rounded;
+      } else if (gain >= 0) {
+        gainColor = financialGainColor(context);
+        gainIcon = Icons.trending_up_rounded;
+      } else {
+        gainColor = financialLossColor(context);
+        gainIcon = Icons.trending_down_rounded;
+      }
+
       return LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           child: SizedBox(
@@ -814,11 +847,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                         value: loading || historyPending
                             ? '—'
                             : fmtCurrency(stockValue),
-                        detail: loading || historyPending
-                            ? 'Cash: —'
-                            : cash == null
-                                ? cashLabel
-                                : 'Cash · ${fmtCurrency(cash)}',
+                        detail: cashDetail,
                         detailKey: const Key('combined-cash-value'),
                         icon: Icons.show_chart_rounded,
                       ),
@@ -826,26 +855,10 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                         label: context.l10n.text(
                           cutoff == null ? 'Unrealized P/L' : 'Total P/L',
                         ),
-                        value: historyPending
-                            ? '—'
-                            : gainKnown
-                                ? '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}'
-                                : 'Unavailable',
-                        detail: historyPending
-                            ? ' '
-                            : gainPct.isFinite
-                                ? '${gainPct >= 0 ? '+' : ''}${gainPct.toStringAsFixed(2)}%'
-                                : 'History does not cover this period',
-                        valueColor: !gainKnown
-                            ? colorScheme.onSurface
-                            : gain >= 0
-                                ? financialGainColor(context)
-                                : financialLossColor(context),
-                        icon: !gainKnown
-                            ? Icons.trending_flat_rounded
-                            : gain >= 0
-                                ? Icons.trending_up_rounded
-                                : Icons.trending_down_rounded,
+                        value: gainValue,
+                        detail: gainDetail,
+                        valueColor: gainColor,
+                        icon: gainIcon,
                       ),
                       _DesktopPortfolioMetric(
                         label: context.l10n.text('Positions'),
