@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.0.4",
+    "date": "2026-12-06",
+    "sourceUrl": "https://github.com/brandonp2412/MarketMonk/compare/v2.0.3...v2.0.4",
+    "changes": [
+      "MarketMonk now runs in the browser with local storage and market data. Backups export as portable SQLite on every platform, and imported display currency applies right away. Adds a combined portfolio view, improved portfolio accounting, and trade history dates on their own line."
+    ]
+  },
+  {
     "version": "2.0.3",
     "date": "2026-12-06",
     "sourceUrl": "https://github.com/brandonp2412/MarketMonk/compare/v2.0.2...v2.0.3",
