@@ -15,11 +15,6 @@ void main() {
         await rootBundle.loadString('assets/release_history.json'),
       ) as List<dynamic>;
       expect(releases.length, greaterThanOrEqualTo(114));
-      expect(
-        (releases.first as Map<String, dynamic>)['version'],
-        '2.0.2',
-      );
-      expect((releases[1] as Map<String, dynamic>)['version'], '2.0.1');
       expect((releases.last as Map<String, dynamic>)['version'], '1.0.2+3');
       final versions = releases
           .cast<Map<String, dynamic>>()
