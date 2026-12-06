@@ -754,6 +754,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                     style: theme.textTheme.titleLarge,
                   ),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: SizedBox(height: 260, child: chart)),
                       Expanded(
