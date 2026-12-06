@@ -335,7 +335,7 @@ jobs:
       - name: Verify Android Pigeon startup ABI
         working-directory: /home/brandon/market_monk
         run: |
-          expected='io.flutter.plugins.sharedpreferences.SharedPreferencesApiRegistrar java.lang.Object getAll(java.lang.String,java.util.List,kotlin.coroutines.Continuation)'
+          expected='io.flutter.plugins.sharedpreferences.SharedPreferencesApiRegistrar java.lang.Object getAll(java.lang.String,byte[],kotlin.coroutines.Continuation)'
           required_classes=(
             'kotlin.Unit'
             'kotlin.Result'
