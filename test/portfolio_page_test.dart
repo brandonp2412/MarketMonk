@@ -399,6 +399,28 @@ void main() {
     expect(tester.takeException(), null);
   });
 
+  testWidgets('returning from Combined to an account rebuilds its stream',
+      (tester) async {
+    await seedTestSqlite({});
+    final accounts = await configuredTwoAccounts();
+    await accounts.cachePortfolio(
+      'Default',
+      [cachedPosition()],
+      const IbkrAccountValue(value: 6000, currency: 'USD'),
+      netLiquidationUsd: 6000,
+      cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
+      cashUsd: 500,
+    );
+    await tester.pumpWidget(app(accounts, _portfolioPage()));
+    await tester.pumpAndSettle();
+    accounts.selectCombinedPortfolio();
+    await tester.pumpAndSettle();
+    await accounts.switchAccount('Default');
+    await tester.pumpAndSettle();
+    expect(accounts.combinedPortfolioSelected, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'Combined sums visible holdings and cash without changing account',
       (tester) async {

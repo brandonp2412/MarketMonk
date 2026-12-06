@@ -137,6 +137,7 @@ class PortfolioPageState extends State<PortfolioPage>
   late Stream<_LoadedPortfolio> _stream;
   Widget? _portfolioBody;
   bool _retainBodyOnDeactivation = false;
+  bool _combinedShown = false;
   List<Position> _positions = [];
   IbkrAccountValue? _netLiquidation;
   bool _hasCachedPortfolio = false;
@@ -355,7 +356,13 @@ class PortfolioPageState extends State<PortfolioPage>
   Widget build(BuildContext context) {
     super.build(context);
     if (context.watch<AccountManager>().combinedPortfolioSelected) {
+      _combinedShown = true;
       return _CombinedPortfolioView(owner: this);
+    }
+    if (_combinedShown) {
+      _combinedShown = false;
+      _stream = _buildStream(skipInitial: true);
+      _portfolioBody = null;
     }
     // FX changes must rebuild cached monetary labels immediately.
     context.select<SettingsState, String>((state) => state.displayCurrency);
