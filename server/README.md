@@ -67,6 +67,11 @@ CGO_ENABLED=0 go build -trimpath -o market-monk-ibkr .
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o market-monk-ibkr .
 ```
 
+To update the Pi bridge, run `server/deploy/app.sh` on Glass with the `server/`
+changes committed. It tests, cross-compiles, copies only the binary to Pi,
+restarts both proxy services and restores the previous binary if they do not
+stay up. Pi never builds from source.
+
 Copy `ibkr-proxy.env.example` to a protected environment file, set a random `MARKET_MONK_IBKR_TOKEN` of at least 32 characters, and configure the backend. `IBKR_ACCOUNT_ID` is optional when the Gateway exposes exactly one account; set it when the username can see multiple accounts.
 
 Start the bridge:
