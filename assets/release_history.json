@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.0.5",
+    "date": "2026-12-09",
+    "sourceUrl": "https://github.com/brandonp2412/MarketMonk/compare/v2.0.4...v2.0.5",
+    "changes": [
+      "- Combined portfolio view reworked, with allocation and history across accounts.\n- Charts show clearer tooltips and handle missing history more gracefully.\n- Portfolio loading is more reliable.\n- New light-mode launcher icon."
+    ]
+  },
+  {
     "version": "2.0.4",
     "date": "2026-12-06",
     "sourceUrl": "https://github.com/brandonp2412/MarketMonk/compare/v2.0.3...v2.0.4",
