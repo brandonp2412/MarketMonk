@@ -1,0 +1,4 @@
+- Combined portfolio view reworked, with allocation and history across accounts.
+- Charts show clearer tooltips and handle missing history more gracefully.
+- Portfolio loading is more reliable.
+- New light-mode launcher icon.
