@@ -54,7 +54,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text("What's New"), findsOneWidget);
-    expect(find.text('2.0.2'), findsOneWidget);
+    final releases = jsonDecode(
+      File('assets/release_history.json').readAsStringSync(),
+    ) as List<dynamic>;
+    final count = releases.length;
+    expect(
+      find.text((releases.first as Map<String, dynamic>)['version'] as String),
+      findsOneWidget,
+    );
     expect(find.text('Unable to load release notes.'), findsNothing);
 
     final scrollable = find.byType(Scrollable).last;
@@ -65,10 +72,6 @@ void main() {
     );
     await tester.ensureVisible(find.byKey(const Key('load-more-releases')));
     await tester.pumpAndSettle();
-    final count = (jsonDecode(
-      File('assets/release_history.json').readAsStringSync(),
-    ) as List<dynamic>)
-        .length;
     expect(find.text('Showing 10 of $count releases'), findsOneWidget);
 
     final before = tester.state<ScrollableState>(scrollable).position.pixels;
