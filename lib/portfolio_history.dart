@@ -104,6 +104,7 @@ class PortfolioHistory {
     required DateTime? date,
     IbkrPerformanceSeries? performance,
     double? currentCashUsd,
+    double? accountValueUsd,
   }) {
     final index = date == null || performance == null
         ? null
@@ -122,7 +123,8 @@ class PortfolioHistory {
       candles: candles,
       date: valuationDate,
       cashValueUsd: currentCashUsd,
-      historicalAccountValueUsd: nav == null ? null : nav / navRate!,
+      historicalAccountValueUsd:
+          accountValueUsd ?? (nav == null ? null : nav / navRate!),
       currencyRates: dayRates,
     );
   }
@@ -196,6 +198,7 @@ Future<PortfolioHistory> loadPortfolioHistory({
   bool forceRefresh = false,
   bool cacheOnly = false,
   bool preferCachedBrokerTrades = false,
+  Iterable<DateTime> valuationDates = const [],
   Future<IbkrTradeHistory> Function(IbkrAccountConfig)? tradeLoader,
   PortfolioCandleSync? candleSync,
   PortfolioHistoricalRate? rateLoader,
@@ -221,7 +224,7 @@ Future<PortfolioHistory> loadPortfolioHistory({
       talker.handle(error, stack, 'Using cached IBKR portfolio trades');
     }
   }
-  final trades = switch (true) {
+  final reportedTrades = switch (true) {
     _ when (brokerHistory?.available == true) && (cacheOnly) =>
       tradesFromIbkr(brokerHistory!.trades),
     _ when (brokerHistory?.available == true) =>
@@ -235,7 +238,7 @@ Future<PortfolioHistory> loadPortfolioHistory({
   final today = now ?? DateTime.now();
   final starts = [
     if (portfolioInception(performance) case final inception?) inception,
-    ...trades.map((trade) => trade.tradeDate),
+    ...reportedTrades.map((trade) => trade.tradeDate),
   ];
   final from = switch (true) {
     _ when starts.isEmpty => today.subtract(defaultMarketCandleLookback),
@@ -273,9 +276,21 @@ Future<PortfolioHistory> loadPortfolioHistory({
       dates.add(portfolioReturnCutoff(period, today)!);
     }
   }
+  for (final date in valuationDates) {
+    dates.add(date);
+    if (performance != null) {
+      if (accountNetAssetValueIndexAt(performance, date) case final index?) {
+        dates.add(performance.dates[index]);
+      }
+    }
+  }
   final sharesByDate = {
     for (final date in dates)
-      date: portfolioSharesAt(positions: positions, trades: trades, date: date),
+      date: portfolioSharesAt(
+        positions: positions,
+        trades: reportedTrades,
+        date: date,
+      ),
   };
   final candles = <String, List<StoredCandle>>{};
   final currentSymbols = {
@@ -284,7 +299,7 @@ Future<PortfolioHistory> loadPortfolioHistory({
   };
   final symbols = {
     ...currentSymbols,
-    ...trades.map((trade) => trade.symbol),
+    ...reportedTrades.map((trade) => trade.symbol),
   };
   Future<List<StoredCandle>> readCandles(String symbol) async {
     final query = database.candles.select()
@@ -356,6 +371,11 @@ Future<PortfolioHistory> loadPortfolioHistory({
       }),
     );
   }
+  final trades = splitAdjustedTrades(
+    positions: positions,
+    trades: reportedTrades,
+    candles: candles,
+  );
   final rates = <DateTime, Map<String, double>>{};
   // A display-currency cost basis must use each purchase day's FX rate,
   // not the current spot rate applied to old USD purchase costs.

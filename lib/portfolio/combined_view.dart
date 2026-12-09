@@ -35,6 +35,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
   Future<List<_CombinedAccount>>? _history;
   String? _selectedSymbol;
   int _period = 0;
+  bool _loadedInactive = false;
   final _allocationScroll = ScrollController();
 
   @override
@@ -77,21 +78,23 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     final owner = widget.owner;
     final rateLoader = owner.widget._historyRateLoader;
     await owner._loadIbkrCashOutPerformance(name, config);
+    final today = DateTime.now();
     final history = await loadPortfolioHistory(
       accounts: accounts,
       accountName: name,
       positions: portfolio.positions,
       database: marketDataDatabase,
+      valuationDates: [
+        for (var fortnight = 1; fortnight <= 26; fortnight++)
+          portfolioReturnCutoff(-fortnight - 1, today)!,
+      ],
       tradeLoader: owner.widget._historyTradeLoader,
       candleSync: owner.widget._historyCandleSync,
       rateLoader: rateLoader,
-    ).catchError(
-      (Object _) => const PortfolioHistory(
-        trades: [],
-        candles: {},
-        rates: {},
-      ),
-    );
+    ).catchError((Object error, StackTrace stack) {
+      talker.handle(error, stack, 'Combined history unavailable for $name');
+      return const PortfolioHistory(trades: [], candles: {}, rates: {});
+    });
     final performance =
         config.enabled ? accounts.ibkrPerformanceCacheFor(name, '1Y') : null;
     var series = <CombinedPoint>[];
@@ -261,8 +264,10 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     final names = accounts.visibleAccounts;
     final key =
         '${names.map((name) => '$name:${accounts.ibkrConfigFor(name).hashCode}').join('|')}:${accounts.ibkrRefreshVersion}:${settings.tradesVersion}:${settings.displayCurrency}';
-    if (_loadKey != key) {
+    final active = widget.owner.widget.isActive;
+    if (_loadKey != key || (_loadedInactive && active)) {
       _loadKey = key;
+      _loadedInactive = !active;
       final configs = names.map(accounts.ibkrConfigFor).toList();
       final current = Future.wait(
         [
@@ -349,6 +354,20 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
           final period = periods.contains(_period) ? _period : 0;
           final cutoff = portfolioReturnCutoff(period, DateTime.now());
           final allocations = <String, PortfolioAllocation>{};
+          final changes = <String, PortfolioReturn>{};
+          final unknownChanges = <String>{};
+          void addChange(String symbol, PortfolioReturn? change) {
+            if (change == null) {
+              unknownChanges.add(symbol);
+              return;
+            }
+            final previous = changes[symbol];
+            changes[symbol] = PortfolioReturn(
+              change.gain + (previous?.gain ?? 0),
+              change.basis + (previous?.basis ?? 0),
+            );
+          }
+
           double? total = 0;
           double? cash = 0;
           double? gain = 0;
@@ -383,32 +402,24 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                   netLiquidation: portfolio.netLiquidation,
                   netLiquidationUsd: portfolio.netLiquidationUsd,
                 );
-            final items = switch (true) {
-              _ when cutoff != null && account == null => null,
-              _ => switch (true) {
-                  _ when cutoff == null => portfolioAllocationAt(
-                      positions: portfolio.positions,
-                      cashValueUsd: cashUsd,
-                      trades: const [],
-                      candles: const {},
-                      date: null,
-                    ),
-                  _ => account!.performance != null &&
-                          portfolioInception(account.performance) != null &&
-                          temporalFxDay(cutoff).isBefore(
-                            temporalFxDay(
-                              portfolioInception(account.performance)!,
-                            ),
-                          )
-                      ? <PortfolioAllocation>[]
-                      : account.history.allocationAt(
-                          positions: portfolio.positions,
-                          date: cutoff,
-                          performance: account.performance,
-                          currentCashUsd: cashUsd,
-                        )
-                }
-            };
+            final record = recorded.isNotEmpty && portfolio.manualCash.isEmpty
+                ? book!.accountFor(accounts.profileIdForAccount(names[i]))
+                : null;
+            final point = cutoff == null ? null : record?.valuationAt(cutoff);
+            final notYetOpen = cutoff != null &&
+                (record != null && record.points.first.date.isAfter(cutoff) ||
+                    _openedAfter(account?.performance, cutoff));
+            final unlisted = record == null || point != null
+                ? 0.0
+                : _unlistedCashUsd(record, portfolio);
+            final items = _itemsAt(
+              portfolio: portfolio,
+              account: account,
+              cutoff: cutoff,
+              cashUsd: cashUsd,
+              recordedValue: point?.value(code),
+              notYetOpen: notYetOpen,
+            );
             if (cutoff == null &&
                 items != null &&
                 cashUsd != null &&
@@ -418,11 +429,18 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                 PortfolioAllocation('CASH', 'Cash', cashUsd, isCash: true),
               );
             }
+            if (items != null && !notYetOpen && unlisted.abs() > 0.005) {
+              items.add(
+                PortfolioAllocation('CASH', 'Cash', unlisted, isCash: true),
+              );
+            }
             if (items == null) {
               total = null;
               completeAllocations = false;
             } else {
-              final index = cutoff == null || account?.performance == null
+              final index = cutoff == null ||
+                      point != null ||
+                      account?.performance == null
                   ? null
                   : accountNetAssetValueIndexAt(account!.performance!, cutoff);
               final date =
@@ -442,26 +460,38 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                   isCash: item.isCash,
                 );
               }
+              if (account != null) {
+                for (final item in items.where((item) => !item.isCash)) {
+                  addChange(
+                    item.symbol,
+                    _holdingChange(
+                      item: item,
+                      portfolio: portfolio,
+                      account: account,
+                      date: date,
+                      code: code,
+                      spot: spot,
+                    ),
+                  );
+                }
+              }
             }
             if (cutoff == null) {
-              final nav = portfolio.netLiquidationUsd ??
-                  (portfolio.netLiquidation == null
-                      ? null
-                      : portfolio.netLiquidation!.value /
-                          requireUsdRate(portfolio.netLiquidation!.currency));
+              final nav = _accountValueUsd(portfolio, code, spot);
               final holdings = portfolio.positions
                   .fold<double>(0, (sum, p) => sum + p.currentValue);
               if ((portfolio.netLiquidation != null && nav == null) ||
                   manualUsd == null) {
                 total = null;
               } else if (total != null) {
-                total += (nav ?? holdings + (cashUsd ?? 0)) + manualUsd;
+                total +=
+                    (nav ?? holdings + (cashUsd ?? 0)) + manualUsd + unlisted;
               }
               if ((portfolio.cashBalance != null && cashUsd == null) ||
                   manualUsd == null) {
                 cash = null;
               } else if (cash != null) {
-                cash += (cashUsd ?? 0) + manualUsd;
+                cash += (cashUsd ?? 0) + manualUsd + unlisted;
               }
               final value = account?.openReturn;
               if (value == null) {
@@ -473,7 +503,46 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               }
             }
           }
-          if (recorded.isNotEmpty && cutoff == null && total != null) {
+          if (cutoff != null) {
+            final historical = [
+              for (final p in combined)
+                if (!p.date.isAfter(temporalFxDay(cutoff))) p,
+            ];
+            final rate = requireUsdRate(settings.displayCurrency);
+            total = !completeAllocations
+                ? null
+                : allocations.values
+                    .fold<double>(0, (sum, item) => sum + item.value);
+            cash = completeAllocations
+                ? allocations.values
+                    .where((item) => item.isCash)
+                    .fold<double>(0, (sum, item) => sum + item.value)
+                : null;
+            final recent = historical.isNotEmpty &&
+                cutoff.difference(historical.last.date).inDays <= 7;
+            final performance =
+                !recent || InvestmentAccounting.combinedAccountingIncomplete
+                    ? null
+                    : combinedPeriodPerformance(
+                        historical,
+                        combinePortfolioFlows(data.map((a) => a.flows)),
+                      );
+            final audited = recorded.isEmpty
+                ? null
+                : historicalPerformance(recorded, code, rate, end: cutoff);
+            if (audited != null &&
+                recent &&
+                !cutoff.isAfter(recorded.last.date)) {
+              total = historical.last.value / rate;
+            }
+            gain = audited?.gain ??
+                (performance == null ? null : performance.gain / rate);
+            basis = audited?.basis ??
+                (performance == null ? null : performance.basis / rate);
+          }
+          final pastRecord = recorded.isNotEmpty &&
+              (cutoff == null || cutoff.isAfter(recorded.last.date));
+          if (pastRecord && total != null) {
             final recordedPerformance =
                 historicalPerformance(recorded, code, spot);
             final last = recorded.last;
@@ -504,7 +573,8 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
               }
               for (final entry in account.flows.entries) {
                 final day = temporalFxDay(entry.key);
-                if (day.isAfter(temporalFxDay(last.date))) {
+                if (day.isAfter(temporalFxDay(last.date)) &&
+                    (cutoff == null || !day.isAfter(temporalFxDay(cutoff)))) {
                   nextFlows.update(
                     day,
                     (v) => v + entry.value / spot,
@@ -528,41 +598,6 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                       .fold<double>(0, (sum, v) => sum + v);
             }
           }
-          if (cutoff != null) {
-            final historical = [
-              for (final p in combined)
-                if (!p.date.isAfter(temporalFxDay(cutoff))) p,
-            ];
-            final rate = requireUsdRate(settings.displayCurrency);
-            total = !completeAllocations
-                ? null
-                : allocations.values
-                    .fold<double>(0, (sum, item) => sum + item.value);
-            cash = completeAllocations
-                ? allocations.values
-                    .where((item) => item.isCash)
-                    .fold<double>(0, (sum, item) => sum + item.value)
-                : null;
-            final recent = historical.isNotEmpty &&
-                cutoff.difference(historical.last.date).inDays <= 7;
-            final performance =
-                !recent || InvestmentAccounting.combinedAccountingIncomplete
-                    ? null
-                    : combinedPeriodPerformance(
-                        historical,
-                        combinePortfolioFlows(data.map((a) => a.flows)),
-                      );
-            final audited = recorded.isEmpty
-                ? null
-                : historicalPerformance(recorded, code, rate, end: cutoff);
-            if (audited != null && recent) {
-              total = historical.last.value / rate;
-            }
-            gain = audited?.gain ??
-                (performance == null ? null : performance.gain / rate);
-            basis = audited?.basis ??
-                (performance == null ? null : performance.basis / rate);
-          }
           final rows = (completeAllocations
                   ? allocations.values
                   : <PortfolioAllocation>[])
@@ -571,6 +606,11 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
           return Scaffold(
             body: _buildPortfolio(
               rows: rows,
+              changes: {
+                for (final entry in changes.entries)
+                  if (!unknownChanges.contains(entry.key))
+                    entry.key: entry.value,
+              },
               periods: periods,
               period: period,
               cutoff: cutoff,
@@ -586,6 +626,110 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
           );
         },
       ),
+    );
+  }
+
+  double? _accountValueUsd(
+    _LoadedPortfolio portfolio,
+    String code,
+    double spot,
+  ) {
+    final native = portfolio.netLiquidation;
+    if (native == null) return portfolio.netLiquidationUsd;
+    if (native.currency == code) return native.value / spot;
+    return portfolio.netLiquidationUsd ??
+        native.value / requireUsdRate(native.currency);
+  }
+
+  double _unlistedCashUsd(
+    HistoricalAccountValuations record,
+    _LoadedPortfolio portfolio,
+  ) {
+    if (!record.closed) return record.liveOffsetUsd;
+    return portfolio.positions.isEmpty ? record.points.last.usd : 0;
+  }
+
+  bool _openedAfter(IbkrPerformanceSeries? performance, DateTime date) {
+    final inception = portfolioInception(performance);
+    return inception != null &&
+        temporalFxDay(date).isBefore(temporalFxDay(inception));
+  }
+
+  List<PortfolioAllocation>? _itemsAt({
+    required _LoadedPortfolio portfolio,
+    required _CombinedAccount? account,
+    required DateTime? cutoff,
+    required double? cashUsd,
+    required double? recordedValue,
+    required bool notYetOpen,
+  }) {
+    if (cutoff == null) {
+      return portfolioAllocationAt(
+        positions: portfolio.positions,
+        cashValueUsd: cashUsd,
+        trades: const [],
+        candles: const {},
+        date: null,
+      );
+    }
+    if (account == null) return null;
+    if (notYetOpen) return [];
+    if (recordedValue == null) {
+      return account.history.allocationAt(
+        positions: portfolio.positions,
+        date: cutoff,
+        performance: account.performance,
+        currentCashUsd: cashUsd,
+      );
+    }
+    final rate = account.displayRates[temporalFxDay(cutoff)];
+    if (rate == null) return null;
+    return account.history.allocationAt(
+      positions: portfolio.positions,
+      date: cutoff,
+      accountValueUsd: recordedValue / rate,
+    );
+  }
+
+  PortfolioReturn? _holdingChange({
+    required PortfolioAllocation item,
+    required _LoadedPortfolio portfolio,
+    required _CombinedAccount account,
+    required DateTime? date,
+    required String code,
+    required double spot,
+  }) {
+    final position = portfolio.positions
+        .where((position) => position.symbol == item.symbol)
+        .firstOrNull;
+    final trades = account.history.trades
+        .where((trade) => trade.symbol == item.symbol)
+        .toList();
+    if (date == null) {
+      if (position == null) return null;
+      return temporalOpenHoldingReturn(
+            position: position,
+            trades: trades,
+            displayCurrency: code,
+            ratesByDate: account.displayRates,
+          ) ??
+          PortfolioReturn(position.unrealizedPL, position.costBasis);
+    }
+    final startRate = account.displayRates[temporalFxDay(date)];
+    if (startRate == null) return null;
+    final amounts = <double>[];
+    for (final trade in trades) {
+      final day = temporalFxDay(trade.tradeDate);
+      if (!day.isAfter(temporalFxDay(date))) continue;
+      final price = verifiedTradeAmountUsd(trade, trade.price);
+      final rate = account.displayRates[day];
+      if (price == null || rate == null) return null;
+      amounts.add(trade.quantity * price * rate / spot);
+    }
+    return holdingReturnSince(
+      startValue: item.value * startRate / spot,
+      currentValue: position?.currentValue ?? 0,
+      laterTradeAmounts: amounts,
     );
   }
 
@@ -605,6 +749,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
 
   Widget _buildPortfolio({
     required List<PortfolioAllocation> rows,
+    Map<String, PortfolioReturn> changes = const {},
     required List<int> periods,
     required int period,
     required DateTime? cutoff,
@@ -653,7 +798,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
     final chart = switch (true) {
       _ when loading => const Center(child: CircularProgressIndicator()),
       _ when rows.isEmpty => (total != null && total > 0 || historyPending
-          ? const SizedBox.shrink()
+          ? const SizedBox.expand()
           : const Center(child: Text('No holdings on this date'))),
       _ => MarketDonutChart(
           slices: [
@@ -678,6 +823,9 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
       final row = rows[index];
       final pct = allocation > 0 ? row.value / allocation * 100 : 0.0;
       void toggle() => select(selected == index ? null : index);
+      final note = row.isCash
+          ? '${formatCashAllocationPercent(pct)}% of portfolio'
+          : null;
       return KeyedSubtree(
         key: ValueKey('combined-holding-${row.symbol}'),
         child: desktop
@@ -687,6 +835,7 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                 name: row.name,
                 value: row.value,
                 allocationPct: pct,
+                change: changes[row.symbol],
                 selected: selected == index,
                 onTap: toggle,
               )
@@ -696,8 +845,9 @@ class _CombinedPortfolioViewState extends State<_CombinedPortfolioView> {
                 name: row.name,
                 value: row.value,
                 allocationPct: pct,
-                changePct: double.nan,
-                changeGain: double.nan,
+                changePct: changes[row.symbol]?.percent ?? double.nan,
+                changeGain: changes[row.symbol]?.gain ?? double.nan,
+                note: note,
                 isHighlighted: selected == index,
                 onTap: toggle,
               ),

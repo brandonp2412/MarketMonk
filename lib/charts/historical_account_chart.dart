@@ -37,7 +37,20 @@ extension _HistoricalAccountChart on ChartsPageState {
     final book = _valuationBook;
     final account = book?.accountFor(manager.profileIdForAccount(name));
     if (book == null || account == null) return [];
-    if (account.closed) return account.points;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final rate = allRatesFromUsd['NZD'];
+    final hasRate = rate != null && rate.isFinite && rate > 0;
+    if (account.closed) {
+      final last = account.points.last;
+      if (!hasRate || !today.isAfter(last.date) || last.usd == 0) {
+        return account.points;
+      }
+      return [
+        ...account.points,
+        HistoricalValuation(today, last.usd, last.usd * rate, 0, 0),
+      ];
+    }
     final result = List<HistoricalValuation>.of(account.points);
     final official = manager.ibkrPerformanceCacheFor(name, '1Y');
     // Official broker NAV stays in its source currency; never apply current
@@ -50,8 +63,6 @@ extension _HistoricalAccountChart on ChartsPageState {
         final date = official.dates[i];
         final day = DateTime(date.year, date.month, date.day);
         if (!day.isAfter(result.last.date)) continue;
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
         final rate =
             readCachedTemporalRates([day], 'NZD')[temporalFxDay(day)] ??
                 (day == today ? allRatesFromUsd['NZD'] : null);
@@ -64,19 +75,15 @@ extension _HistoricalAccountChart on ChartsPageState {
     }
     final series = _portfolioSeriesByAccount[name] ?? const <_DateValue>[];
     final cached = manager.portfolioCacheFor(name);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final broker = manager.ibkrConfigFor(name).enabled;
+    if (!broker) _addPricedDays(result, account, name, series, today);
     final current = _accountSummaryValueUsd(manager, name, series);
-    final hasCurrent = manager.ibkrConfigFor(name).enabled
-        ? cached != null
-        : series.isNotEmpty && !series.last.date.isBefore(today);
-    final rate = allRatesFromUsd['NZD'];
+    final hasCurrent =
+        broker ? cached != null : _localValuesUsd.containsKey(name);
     if (hasCurrent &&
         current != null &&
         current.isFinite &&
-        rate != null &&
-        rate.isFinite &&
-        rate > 0 &&
+        hasRate &&
         !today.isBefore(result.last.date)) {
       final usd = current + account.liveOffsetUsd;
       final native = cached?.netLiquidation;
@@ -93,10 +100,43 @@ extension _HistoricalAccountChart on ChartsPageState {
           previous.flowNzd,
         );
       } else {
-        result.add(HistoricalValuation(today, usd, nzd, 0, 0));
+        final flow = _flowBetween(name, previous.date, today);
+        result.add(HistoricalValuation(today, usd, nzd, flow, flow * rate));
       }
     }
     return result;
+  }
+
+  void _addPricedDays(
+    List<HistoricalValuation> result,
+    HistoricalAccountValuations account,
+    String name,
+    List<_DateValue> series,
+    DateTime today,
+  ) {
+    for (final point in series) {
+      final day = DateTime(point.date.year, point.date.month, point.date.day);
+      if (!day.isAfter(result.last.date) || !day.isBefore(today)) continue;
+      final rate = readCachedTemporalRates([day], 'NZD')[temporalFxDay(day)];
+      if (rate == null) continue;
+      final usd = point.value + account.liveOffsetUsd;
+      final flow = _flowBetween(name, result.last.date, day);
+      result.add(
+        HistoricalValuation(day, usd, usd * rate, flow, flow * rate),
+      );
+    }
+  }
+
+  double _flowBetween(String name, DateTime after, DateTime through) {
+    var total = 0.0;
+    for (final entry
+        in (_portfolioCashFlowsByAccount[name] ?? const {}).entries) {
+      final day = DateTime(entry.key.year, entry.key.month, entry.key.day);
+      if (day.isAfter(after) && !day.isAfter(through) && entry.value.isFinite) {
+        total += entry.value;
+      }
+    }
+    return total;
   }
 
   List<HistoricalValuation> _valuationCombinedPoints(AccountManager manager) {

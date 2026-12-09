@@ -320,6 +320,18 @@ extension _ChartPortfolioSeries on ChartsPageState {
           loaded.positions,
         );
         newSeries[accountName] = fallback.series;
+        if (fallback.series.isNotEmpty) {
+          _localValuesUsd[accountName] = loaded.positions.fold<double>(
+            0,
+            (sum, position) => sum + position.currentValue,
+          );
+          if (HistoricalValuationBook.loaded != null) {
+            await loadTemporalRatesForDates(
+              fallback.series.map((point) => point.date),
+              'NZD',
+            );
+          }
+        }
         newFlows[accountName] = combinedHoldingFlows(
           await profileDataRepository.readTradesForAccount(accountName),
         );

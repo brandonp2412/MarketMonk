@@ -67,6 +67,17 @@ class HistoricalAccountValuations {
     return points.last.date;
   }
 
+  HistoricalValuation? valuationAt(DateTime date) {
+    HistoricalValuation? found;
+    for (final point in points) {
+      if (point.date.isAfter(date)) break;
+      found = point;
+    }
+    if (found == null) return null;
+    if (!closed && date.difference(found.date).inDays > 7) return null;
+    return found;
+  }
+
   List<HistoricalValuation> get lifetimePoints {
     final end = effectiveExitDate;
     return end == null

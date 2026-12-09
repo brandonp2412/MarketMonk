@@ -935,6 +935,10 @@ extension _ChartPortfolioView on ChartsPageState {
         null,
       _ when currentValueUsd != null && currentValueUsd.isFinite =>
         currentValueUsd + (_manualChartCashBalances[name] ?? 0),
+      _
+          when !manager.ibkrConfigFor(name).enabled &&
+              _localValuesUsd.containsKey(name) =>
+        _localValuesUsd[name]! + (_manualChartCashBalances[name] ?? 0),
       _ when series.isNotEmpty => series.last.value,
       _ => null,
     };

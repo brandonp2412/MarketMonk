@@ -8,6 +8,16 @@ void main() {
   final first = DateTime.utc(2026, 1, 5);
   final second = DateTime.utc(2026, 1, 6);
 
+  test('return since a date counts later buys and sales', () {
+    final result = holdingReturnSince(
+      startValue: 100,
+      currentValue: 60,
+      laterTradeAmounts: [50, -80],
+    )!;
+    expect(result.gain, -10);
+    expect(result.basis, 150);
+  });
+
   test('sums staggered dates only while every account has coverage', () {
     final result = combinePortfolioSeries([
       [(date: first, value: 100.0), (date: second, value: 110.0)],

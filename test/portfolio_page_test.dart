@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:market_monk/historical_valuations.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/ibkr_cash.dart';
@@ -113,10 +114,12 @@ PortfolioPage _portfolioPage({
   Future<ShareResult> Function(ShareParams)? shareFile,
   Future<void> Function(File, List<int>)? writeShareFile,
   IntradayMarketData? intradayData,
+  bool isActive = true,
   PortfolioCandleSync? historyCandleSync,
   Future<IbkrTradeHistory> Function(IbkrAccountConfig)? historyTradeLoader,
 }) =>
     PortfolioPage(
+      isActive: isActive,
       ibkrLoader: ibkrLoader,
       ibkrPerformanceLoader: ibkrPerformanceLoader ?? _performanceLoader,
       historyTradeLoader: historyTradeLoader ??
@@ -397,6 +400,149 @@ void main() {
     expect(accounts.combinedPortfolioSelected, isFalse);
     expect(find.byKey(const Key('combined-total-value')), findsNothing);
     expect(tester.takeException(), null);
+  });
+
+  testWidgets('Combined never lends one account another account balance',
+      (tester) async {
+    await seedTestSqlite({'displayCurrency': 'USD'});
+    final accounts = await configuredAccounts();
+    await accounts.cachePortfolio(
+      'Default',
+      [cachedPosition()],
+      const IbkrAccountValue(value: 6000, currency: 'USD'),
+      netLiquidationUsd: 6000,
+      cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
+      cashUsd: 500,
+    );
+    await accounts.addAccount('Manual');
+    await accounts.cachePortfolio('Manual', [cachedPosition()], null);
+    await accounts.switchAccount('Default');
+    accounts.selectCombinedPortfolio();
+    await tester.pumpWidget(app(accounts, _portfolioPage(isActive: false)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(11500),
+    );
+  });
+
+  testWidgets('Combined keeps the cash left in a closed account',
+      (tester) async {
+    final now = DateTime.now();
+    final opened = DateTime(now.year, now.month, now.day - 60);
+    final closed = DateTime(now.year, now.month, now.day - 30);
+    List<dynamic> point(DateTime date, int value) =>
+        [date.toIso8601String(), value, value, 0, 0];
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'accounts': ['Default', 'Closed'],
+      'activeAccount': 'Default',
+      HistoricalValuationBook.storageKey: jsonEncode({
+        'version': 1,
+        'asOf': closed.toIso8601String(),
+        'accounts': {
+          'Default': {
+            'closed': false,
+            'points': [point(opened, 6000), point(closed, 6000)],
+          },
+          'Closed': {
+            'closed': true,
+            'points': [point(opened, 100), point(closed, 55)],
+          },
+        },
+        'combined': [point(opened, 6100), point(closed, 6055)],
+      }),
+    });
+    final accounts = await configuredAccounts();
+    await accounts.cachePortfolio(
+      'Default',
+      [cachedPosition()],
+      const IbkrAccountValue(value: 6000, currency: 'USD'),
+      netLiquidationUsd: 6000,
+      cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
+      cashUsd: 500,
+    );
+    accounts.selectCombinedPortfolio();
+    await tester.pumpWidget(app(accounts, _portfolioPage(isActive: false)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(6055),
+    );
+  });
+
+  testWidgets('Combined fills rows and cash at every date on the shared ruler',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 1600);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await seedTestSqlite({'displayCurrency': 'NZD'});
+    allRatesFromUsd['NZD'] = 1;
+    final accounts = await configuredTwoAccounts();
+    final now = DateTime.now();
+    DateTime daysAgo(int days) => DateTime(now.year, now.month, now.day - days);
+    final dates = [for (var days = 420; days >= 0; days--) daysAgo(days)];
+    for (final name in accounts.accounts) {
+      final own = name == 'Default' ? dates : dates.sublist(dates.length - 150);
+      await accounts.cachePortfolio(
+        name,
+        [cachedPosition()],
+        const IbkrAccountValue(value: 6000, currency: 'NZD'),
+        netLiquidationUsd: 6000,
+        cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
+        cashUsd: 500,
+      );
+      await accounts.cacheIbkrPerformance(
+        name,
+        IbkrPerformanceSeries(
+          period: '1Y',
+          measure: 'TWR',
+          currency: 'NZD',
+          startDate: own.first,
+          startNav: 6000,
+          dates: own,
+          nav: List.filled(own.length, 6000),
+          cashFlows: List.filled(own.length, 0),
+          returnDates: own,
+          returns: List.filled(own.length, 0.0),
+        ),
+      );
+      await accounts.cacheIbkrTradeHistory(
+        name,
+        const IbkrTradeHistory(available: true, trades: []),
+      );
+    }
+    for (final date in dates) {
+      await testDatabase.into(testDatabase.candles).insertOnConflictUpdate(
+            CandlesCompanion.insert(
+              symbol: 'VOO',
+              date: date,
+              close: const Value(500),
+              rawCurrency: const Value('USD'),
+            ),
+          );
+    }
+    accounts.selectCombinedPortfolio();
+    await tester.pumpWidget(app(accounts, _portfolioPage()));
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const Key('portfolio-return-period'));
+    final stops = tester.widget<Slider>(slider).max.toInt();
+    expect(stops, greaterThanOrEqualTo(5));
+    for (var stop = 0; stop <= stops; stop++) {
+      tester.widget<Slider>(slider).onChanged!(stop.toDouble());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Unavailable'), findsNothing);
+      expect(find.text('—'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('combined-holding-VOO')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('% of portfolio'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('returning from Combined to an account rebuilds its stream',

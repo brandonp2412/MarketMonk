@@ -4,6 +4,7 @@ class _MarketLineTooltipPainter extends CustomPainter {
   final ValueNotifier<int?> activeIndex;
   final ChartScene scene;
   final DrafterThemeColors theme;
+  final ColorScheme colors;
   final String Function(PlotMark mark) rowLabel;
   final String Function(int index)? candleTooltipTitle;
   final List<String> Function(int index)? candleTooltipRows;
@@ -12,6 +13,7 @@ class _MarketLineTooltipPainter extends CustomPainter {
     required this.activeIndex,
     required this.scene,
     required this.theme,
+    required this.colors,
     required this.rowLabel,
     this.candleTooltipTitle,
     this.candleTooltipRows,
@@ -61,9 +63,10 @@ class _MarketLineTooltipPainter extends CustomPainter {
       ),
       container: size,
       title: title,
-      background: theme.tooltipBackground,
-      textColor: theme.tooltipText,
-      mutedTextColor: theme.tooltipMutedText,
+      background: colors.surfaceContainerHighest,
+      border: colors.outlineVariant,
+      textColor: colors.onSurface,
+      mutedTextColor: colors.onSurfaceVariant,
       rows: candleRows == null
           ? [
               for (final mark in marks)
@@ -77,6 +80,7 @@ class _MarketLineTooltipPainter extends CustomPainter {
   bool shouldRepaint(covariant _MarketLineTooltipPainter oldDelegate) =>
       oldDelegate.scene != scene ||
       oldDelegate.theme != theme ||
+      oldDelegate.colors != colors ||
       oldDelegate.rowLabel != rowLabel ||
       oldDelegate.candleTooltipTitle != candleTooltipTitle ||
       oldDelegate.candleTooltipRows != candleTooltipRows;

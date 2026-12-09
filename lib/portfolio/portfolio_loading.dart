@@ -8,28 +8,9 @@ extension _PortfolioLoading on PortfolioPageState {
     bool refreshIfStale = false,
     bool forceRefresh = false,
   }) async {
-    if (!widget.isActive) {
-      final cached = context.read<AccountManager>().portfolioCacheFor(
-            accountName,
-          );
-      return _LoadedPortfolio(
-        positions: cached?.positions ?? _positions,
-        netLiquidation: cached?.netLiquidation ?? _netLiquidation,
-        netLiquidationUsd: cached?.netLiquidationUsd,
-        cashBalance: cached?.cashBalance,
-        cashUsd: cached?.cashUsd,
-        asOfDate: cached?.asOfDate,
-      );
-    }
+    if (!widget.isActive) return _savedPortfolio(accountName);
     if (!config.enabled) {
       final symbols = trades.map((trade) => trade.symbol).toSet().toList();
-      if (!widget.isActive) {
-        return _LoadedPortfolio(
-          positions: _positions,
-          netLiquidation: _netLiquidation,
-          netLiquidationUsd: null,
-        );
-      }
       final prices = await fetchLatestPrices(symbols);
       return _LoadedPortfolio(
         positions: computePositions(trades, prices),
@@ -69,16 +50,7 @@ extension _PortfolioLoading on PortfolioPageState {
       throw StateError('IBKR portfolio source is not fully configured');
     }
 
-    if (!widget.isActive) {
-      return _LoadedPortfolio(
-        positions: cached?.positions ?? _positions,
-        netLiquidation: cached?.netLiquidation ?? _netLiquidation,
-        netLiquidationUsd: cached?.netLiquidationUsd,
-        cashBalance: cached?.cashBalance,
-        cashUsd: cached?.cashUsd,
-        asOfDate: cached?.asOfDate,
-      );
-    }
+    if (!widget.isActive) return _savedPortfolio(accountName);
     final loadKey = (accountName, config);
     final snapshot = await _ibkrSnapshotLoads.putIfAbsent(loadKey, () async {
       try {
@@ -100,6 +72,21 @@ extension _PortfolioLoading on PortfolioPageState {
       cashBalance: cash?.reported,
       cashUsd: cash?.usd,
       asOfDate: snapshot.asOfDate,
+    );
+  }
+
+  _LoadedPortfolio _savedPortfolio(String accountName) {
+    final accounts = context.read<AccountManager>();
+    final cached = accounts.portfolioCacheFor(accountName);
+    final onScreen = cached == null && accountName == accounts.activeAccount;
+    return _LoadedPortfolio(
+      positions: cached?.positions ?? (onScreen ? _positions : const []),
+      netLiquidation:
+          cached?.netLiquidation ?? (onScreen ? _netLiquidation : null),
+      netLiquidationUsd: cached?.netLiquidationUsd,
+      cashBalance: cached?.cashBalance,
+      cashUsd: cached?.cashUsd,
+      asOfDate: cached?.asOfDate,
     );
   }
 
@@ -260,16 +247,7 @@ extension _PortfolioLoading on PortfolioPageState {
   Stream<_LoadedPortfolio> _buildStream({bool skipInitial = false}) {
     final accounts = context.read<AccountManager>();
     final accountName = accounts.activeAccount;
-    final cached = accounts.portfolioCacheFor(accountName);
-    if (!widget.isActive) {
-      return Stream.value(
-        _LoadedPortfolio(
-          positions: cached?.positions ?? _positions,
-          netLiquidation: cached?.netLiquidation ?? _netLiquidation,
-          netLiquidationUsd: cached?.netLiquidationUsd,
-        ),
-      );
-    }
+    if (!widget.isActive) return Stream.value(_savedPortfolio(accountName));
 
     final config = accounts.ibkrConfigFor(accountName);
     Stream<List<Trade>> trades = profileDataRepository.watchTradesForAccount(

@@ -46,6 +46,86 @@ Trade trade(String symbol, double quantity, DateTime date) => Trade(
     );
 
 void main() {
+  Trade priced(String symbol, double quantity, double price, DateTime date) =>
+      Trade(
+        id: 1,
+        symbol: symbol,
+        name: symbol,
+        quantity: quantity,
+        price: price,
+        tradeDate: date,
+        tradeType: quantity > 0 ? 'buy' : 'sell',
+        realizedPL: 0,
+        commission: 0,
+      );
+
+  test('trades from before a split are counted in current shares', () {
+    final before = DateTime(2026, 4, 13);
+    final after = DateTime(2026, 7, 2);
+    final adjusted = splitAdjustedTrades(
+      positions: [holding('CRWD', 34, 190)],
+      trades: [
+        priced('CRWD', 32.5, 380, before),
+        priced('CRWD', -96, 191, after),
+      ],
+      candles: {
+        'CRWD': [candle('CRWD', before, 100), candle('CRWD', after, 193)],
+      },
+    );
+    expect(adjusted.map((t) => t.quantity), [130, -96]);
+    expect(adjusted.first.price, 95);
+  });
+
+  test('a later reverse split restates a holding that is already sold', () {
+    final bought = DateTime(2025, 8, 8);
+    final sold = DateTime(2026, 4, 6);
+    final adjusted = splitAdjustedTrades(
+      positions: const [],
+      trades: [
+        priced('ETHA', 401, 30, bought),
+        priced('ETHA', -401, 16, sold),
+      ],
+      candles: {
+        'ETHA': [candle('ETHA', bought, 91), candle('ETHA', sold, 47)],
+      },
+    );
+    expect(adjusted.first.quantity, closeTo(401 / 3, 1e-9));
+    expect(adjusted.last.price, 48);
+  });
+
+  test('a price swing that breaks the share count is not a split', () {
+    final bought = DateTime(2026, 1, 5);
+    final sold = DateTime(2026, 2, 5);
+    final trades = [
+      priced('PENNY', 10, 4, bought),
+      priced('PENNY', -10, 1, sold),
+    ];
+    expect(
+      splitAdjustedTrades(
+        positions: const [],
+        trades: trades,
+        candles: {
+          'PENNY': [candle('PENNY', bought, 2), candle('PENNY', sold, 1)],
+        },
+      ),
+      trades,
+    );
+  });
+
+  test('a fraction of a share left over does not hide a past date', () {
+    final date = DateTime(2026, 9, 15);
+    final allocation = portfolioAllocationAt(
+      positions: [holding('WMT', 0.0001, 125)],
+      trades: [trade('WMT', 0.0157, DateTime(2026, 11, 20))],
+      candles: {
+        'WMT': [candle('WMT', date, 125)],
+      },
+      date: date,
+      historicalAccountValueUsd: 100,
+    );
+    expect(allocation!.single.isCash, isTrue);
+  });
+
   test('tiny allocation percentages remain readable', () {
     expect(formatCashAllocationPercent(0.02), '0.02');
     expect(formatCashAllocationPercent(25), '25.0');

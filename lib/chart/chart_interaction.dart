@@ -462,6 +462,7 @@ class _MarketLineChartInteractionState
                                   activeIndex: _activeIndex,
                                   scene: scene,
                                   theme: theme,
+                                  colors: Theme.of(context).colorScheme,
                                   rowLabel: widget.rowLabel,
                                   candleTooltipTitle: widget.candleTooltipTitle,
                                   candleTooltipRows: widget.candleTooltipRows,

@@ -248,6 +248,8 @@ class ChartsPageState extends State<ChartsPage>
   Map<String, List<_DateValue>> _portfolioReturnSeriesByAccount = {};
   Map<String, Map<DateTime, double>> _portfolioCashFlowsByAccount = {};
   Map<String, double?> _manualChartCashBalances = {};
+
+  final Map<String, double> _localValuesUsd = {};
   final _intradayPortfolioCache = <String, _CachedIntradayPortfolio>{};
   final _portfolioDailyPreviewAccounts = <String>{};
   final _provisionalStartByAccount = <String, DateTime>{};

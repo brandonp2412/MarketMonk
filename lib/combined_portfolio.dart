@@ -2,6 +2,7 @@ import 'package:market_monk/database.dart';
 import 'package:market_monk/market_data.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/portfolio_period_performance.dart';
+import 'package:market_monk/portfolio_returns.dart';
 import 'package:market_monk/temporal_currency_returns.dart';
 
 typedef CombinedPoint = ({DateTime date, double value});
@@ -294,6 +295,23 @@ PortfolioPeriodPerformance? combinedPeriodPerformance(
             endDate: series.last.date,
             cashFlows: flows,
           );
+
+PortfolioReturn? holdingReturnSince({
+  required double startValue,
+  required double currentValue,
+  required Iterable<double> laterTradeAmounts,
+}) {
+  var net = 0.0;
+  var bought = 0.0;
+  for (final amount in laterTradeAmounts) {
+    net += amount;
+    if (amount > 0) bought += amount;
+  }
+  final gain = currentValue - startValue - net;
+  final basis = startValue + bought;
+  if (!gain.isFinite || !basis.isFinite || basis <= 0) return null;
+  return PortfolioReturn(gain, basis);
+}
 
 Map<DateTime, double> combinedHoldingFlows(Iterable<Trade> trades) {
   final flows = <DateTime, double>{};

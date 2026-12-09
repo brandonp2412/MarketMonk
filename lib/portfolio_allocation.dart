@@ -71,6 +71,69 @@ Map<String, double> portfolioSharesAt({
   return shares;
 }
 
+List<Trade> splitAdjustedTrades({
+  required List<Position> positions,
+  required List<Trade> trades,
+  required Map<String, List<StoredCandle>> candles,
+}) {
+  final held = {
+    for (final position in positions) position.symbol: position.netShares,
+  };
+  final bySymbol = <String, List<Trade>>{};
+  for (final trade in trades) {
+    bySymbol.putIfAbsent(trade.symbol, () => []).add(trade);
+  }
+  final replacements = <Trade, Trade>{};
+  for (final entry in bySymbol.entries) {
+    final adjusted = [
+      for (final trade in entry.value)
+        _splitAdjusted(trade, candles[entry.key] ?? const []),
+    ];
+    final total =
+        adjusted.fold<double>(0, (sum, trade) => sum + trade.quantity);
+    if ((total - (held[entry.key] ?? 0)).abs() >= 0.01) continue;
+    for (var i = 0; i < adjusted.length; i++) {
+      replacements[entry.value[i]] = adjusted[i];
+    }
+  }
+  return [for (final trade in trades) replacements[trade] ?? trade];
+}
+
+Trade _splitAdjusted(Trade trade, List<StoredCandle> candles) {
+  final day = DateTime(
+    trade.tradeDate.year,
+    trade.tradeDate.month,
+    trade.tradeDate.day,
+  );
+  StoredCandle? candle;
+  for (final item in candles) {
+    if (!item.date.isAfter(day) &&
+        (candle == null || item.date.isAfter(candle.date))) {
+      candle = item;
+    }
+  }
+  if (candle == null || day.difference(candle.date).inDays > 7) return trade;
+  final raw = trade.rawCurrency ?? 'USD';
+  if (normalizedQuoteCurrency(candle.rawCurrency ?? raw) !=
+      normalizedQuoteCurrency(raw)) {
+    return trade;
+  }
+  final close = candle.close / candleCentDivisor(candle);
+  final price = trade.price / quoteUnitDivisor(raw);
+  final ratio = price / close;
+  if (!ratio.isFinite || ratio <= 0) return trade;
+  final factor = switch (true) {
+    _ when ratio >= 1.5 => ratio.roundToDouble(),
+    _ when ratio <= 1 / 1.5 => 1 / (1 / ratio).roundToDouble(),
+    _ => 1.0,
+  };
+  if (factor == 1 || (ratio / factor - 1).abs() > 0.25) return trade;
+  return trade.splitBy(factor);
+}
+
+const _dustValueUsd = 10.0;
+const _dustShares = 0.001;
+
 List<PortfolioAllocation>? portfolioAllocationAt({
   required List<Position> positions,
   required List<Trade> trades,
@@ -100,16 +163,17 @@ List<PortfolioAllocation>? portfolioAllocationAt({
   };
   final allocations = <PortfolioAllocation>[];
   for (final entry in shares.entries) {
-    if (entry.value < -1e-6) return null;
-    if (entry.value <= 1e-6) continue;
+    if (entry.value.abs() <= 1e-6) continue;
     StoredCandle? baseline;
     for (final candle in candles[entry.key] ?? <StoredCandle>[]) {
       if (!candle.date.isAfter(date) &&
           (baseline == null || candle.date.isAfter(baseline.date)))
         baseline = candle;
     }
-    if (baseline == null || date.difference(baseline.date).inDays > 7)
+    if (baseline == null || date.difference(baseline.date).inDays > 7) {
+      if (entry.value.abs() < _dustShares) continue;
       return null;
+    }
     try {
       final currency = normalizedQuoteCurrency(
         baseline.rawCurrency ?? symbolCurrency(entry.key),
@@ -120,7 +184,11 @@ List<PortfolioAllocation>? portfolioAllocationAt({
       if (rate == null || !rate.isFinite || rate <= 0) return null;
       final price = baseline.close / candleCentDivisor(baseline) / rate;
       final value = entry.value * price;
-      if (!value.isFinite || value < 0) return null;
+      if (!value.isFinite) return null;
+      if (value < 0) {
+        if (value > -_dustValueUsd) continue;
+        return null;
+      }
       allocations.add(
         PortfolioAllocation(entry.key, names[entry.key] ?? entry.key, value),
       );

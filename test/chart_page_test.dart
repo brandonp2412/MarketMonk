@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:market_monk/historical_valuations.dart';
 
 import 'package:drafter/drafter.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:market_monk/database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1776,6 +1778,88 @@ void main() {
 
     expect(ibkrLoads, refreshedIbkrLoads);
     expect(performanceLoads, successfulPerformanceLoads);
+  });
+
+  testWidgets('local account moves on from its record at the latest price',
+      (tester) async {
+    final now = DateTime.now();
+    DateTime daysAgo(int days) => DateTime(now.year, now.month, now.day - days);
+    List<dynamic> point(DateTime date, int value) =>
+        [date.toIso8601String(), value, value, 0, 0];
+    await seedTestSqlite({
+      'displayCurrency': 'USD',
+      'chartPeriodYears': 0,
+      'chartPeriodMonths': 3,
+      'chartPeriodDays': 0,
+      HistoricalValuationBook.storageKey: jsonEncode({
+        'version': 1,
+        'asOf': daysAgo(10).toIso8601String(),
+        'accounts': {
+          'Default': {
+            'closed': false,
+            'points': [point(daysAgo(20), 100), point(daysAgo(10), 100)],
+          },
+        },
+        'combined': [point(daysAgo(20), 100), point(daysAgo(10), 100)],
+      }),
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      allRatesFromUsd.remove('NZD');
+    });
+    allRatesFromUsd['NZD'] = 1;
+    final accounts = testAccountManager();
+    await accounts.init();
+    await testDatabase.upsertSymbolMetadata(
+      symbol: 'VOO',
+      currency: 'USD',
+      cachedAt: DateTime.now(),
+    );
+    await seedTestTrade(
+      symbol: 'VOO',
+      name: 'VOO',
+      quantity: 1,
+      price: 100,
+      tradeType: 'buy',
+      tradeDate: daysAgo(20),
+    );
+    for (var days = 20; days >= 1; days--) {
+      await testDatabase.into(testDatabase.candles).insertOnConflictUpdate(
+            CandlesCompanion.insert(
+              symbol: 'VOO',
+              date: daysAgo(days),
+              close: Value(days > 5 ? 100 : 150),
+              rawCurrency: const Value('USD'),
+            ),
+          );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                SettingsState(localCurrencyDetector: () async => 'USD'),
+          ),
+          ChangeNotifierProvider.value(value: accounts),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: ChartsPage(localCandleSyncer: (_) async {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final name in ['Default', 'combined']) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('chart-account-selector-$name')),
+          matching: find.text(fmtCurrency(150)),
+        ),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('negative portfolio profit and percentage use the same color',

@@ -99,10 +99,12 @@ class _DesktopAllocationRow extends StatelessWidget {
   final String name;
   final double value;
   final double allocationPct;
+  final PortfolioReturn? change;
   final bool selected;
   final VoidCallback onTap;
 
   const _DesktopAllocationRow({
+    this.change,
     required this.color,
     required this.symbol,
     required this.name,
@@ -153,7 +155,16 @@ class _DesktopAllocationRow extends StatelessWidget {
                         children: [
                           Text(manualCash ? name : ticker),
                           if (manualCash)
-                            Text(ticker, style: theme.textTheme.bodySmall),
+                            Text(ticker, style: theme.textTheme.bodySmall)
+                          else if (change case final change?)
+                            Text(
+                              '${change.percent >= 0 ? '+' : ''}${change.percent.toStringAsFixed(2)}% · ${change.gain >= 0 ? '+' : ''}${fmtCurrency(change.gain)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: change.gain >= 0
+                                    ? financialGainColor(context)
+                                    : financialLossColor(context),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -478,10 +489,12 @@ class _LegendTile extends StatelessWidget {
   final double allocationPct;
   final double changePct;
   final double changeGain;
+  final String? note;
   final bool isHighlighted;
   final VoidCallback onTap;
 
   const _LegendTile({
+    this.note,
     required this.color,
     required this.symbol,
     required this.name,
@@ -518,6 +531,7 @@ class _LegendTile extends StatelessWidget {
         subtitle: Text(
           switch (true) {
             _ when manualCash => ticker,
+            _ when note != null => note!,
             _ => switch (true) {
                 _ when changePct.isFinite =>
                   '${changePct >= 0 ? '+' : ''}${changePct.toStringAsFixed(2)}%',
@@ -544,21 +558,22 @@ class _LegendTile extends StatelessWidget {
                     color: Theme.of(context).textTheme.titleMedium?.color,
                   ),
             ),
-            Text(
-              switch (true) {
-                _ when changeGain.isFinite =>
-                  '${changeGain >= 0 ? '+' : ''}${fmtCurrency(changeGain)}',
-                _ => '—'
-              },
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: switch (true) {
-                      _ when !changeGain.isFinite =>
-                        Theme.of(context).colorScheme.onSurfaceVariant,
-                      _ when changeGain >= 0 => financialGainColor(context),
-                      _ => financialLossColor(context),
-                    },
-                  ),
-            ),
+            if (note == null)
+              Text(
+                switch (true) {
+                  _ when changeGain.isFinite =>
+                    '${changeGain >= 0 ? '+' : ''}${fmtCurrency(changeGain)}',
+                  _ => '—'
+                },
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: switch (true) {
+                        _ when !changeGain.isFinite =>
+                          Theme.of(context).colorScheme.onSurfaceVariant,
+                        _ when changeGain >= 0 => financialGainColor(context),
+                        _ => financialLossColor(context),
+                      },
+                    ),
+              ),
           ],
         ),
       ),

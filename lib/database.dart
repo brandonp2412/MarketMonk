@@ -41,6 +41,21 @@ class Trade {
     this.brokerConid,
   });
 
+  Trade splitBy(double factor) => Trade(
+        id: id,
+        symbol: symbol,
+        name: name,
+        quantity: quantity * factor,
+        price: price / factor,
+        tradeType: tradeType,
+        tradeDate: tradeDate,
+        realizedPL: realizedPL,
+        commission: commission,
+        rawCurrency: rawCurrency,
+        usdRateAtTrade: usdRateAtTrade,
+        brokerConid: brokerConid,
+      );
+
   Trade withUsdRate(double rate) => Trade(
         id: id,
         symbol: symbol,
