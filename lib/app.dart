@@ -413,6 +413,7 @@ class _MyHomePageState extends State<MyHomePage> {
             builder: (context, constraints) {
               final desktop = constraints.maxWidth >= desktopLayoutBreakpoint;
               final settingsVisible = _desktopSettingsSelected;
+              final activePage = settingsVisible ? -1 : _currentIndex;
               final pages = NotificationListener<ScrollEndNotification>(
                 onNotification: _onPageScrollEnd,
                 child: PageView(
@@ -423,18 +424,18 @@ class _MyHomePageState extends State<MyHomePage> {
                       : const PageScrollPhysics(),
                   onPageChanged: (index) => _selectedPage.value = index,
                   children: [
-                    !settingsVisible && _currentIndex == 0
-                        ? const ChartsPage()
-                        : const ChartsPage(isActive: false),
-                    !settingsVisible && _currentIndex == 1
-                        ? const PortfolioPage()
-                        : const PortfolioPage(isActive: false),
-                    !settingsVisible && _currentIndex == 2
-                        ? HoldingsPage(hasBottomDock: !desktop)
-                        : HoldingsPage(
-                            isActive: false,
-                            hasBottomDock: !desktop,
-                          ),
+                    for (var index = 0; index < _tabs.length; index++)
+                      TickerMode(
+                        enabled: index == activePage,
+                        child: switch (index) {
+                          0 => ChartsPage(isActive: index == activePage),
+                          1 => PortfolioPage(isActive: index == activePage),
+                          _ => HoldingsPage(
+                              isActive: index == activePage,
+                              hasBottomDock: !desktop,
+                            ),
+                        },
+                      ),
                   ],
                 ),
               );

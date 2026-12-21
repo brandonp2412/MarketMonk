@@ -79,6 +79,35 @@ class _LineChartAxisLabel {
   const _LineChartAxisLabel(this.x, this.text, {this.column});
 }
 
+/// Keeps the first, lowest, highest and last point of each [step] wide pixel
+/// column, so long series draw the same shape with far fewer path segments.
+@visibleForTesting
+List<Offset> decimateChartPoints(List<Offset> points, {double step = 1}) {
+  if (points.length < 4 ||
+      points.length <= (points.last.dx - points.first.dx).abs() / step * 2) {
+    return points;
+  }
+  final kept = <Offset>[];
+  var start = 0;
+  while (start < points.length) {
+    final column = (points[start].dx / step).floor();
+    var end = start + 1;
+    var low = start;
+    var high = start;
+    while (end < points.length && (points[end].dx / step).floor() == column) {
+      if (points[end].dy < points[low].dy) low = end;
+      if (points[end].dy > points[high].dy) high = end;
+      end++;
+    }
+    final last = end - 1;
+    for (final index in {start, min(low, high), max(low, high), last}) {
+      kept.add(points[index]);
+    }
+    start = end;
+  }
+  return kept;
+}
+
 const _lineChartEdgePaddingFraction = 0.02;
 const _axisLabelFontSize = 12.0;
 const _xAxisLabelMinGap = 12.0;

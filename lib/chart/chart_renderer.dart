@@ -406,7 +406,7 @@ class _MarketLineChartRenderer extends ChartRenderer
     required bool fill,
     required double progress,
   }) {
-    final points = _pixelPoints(line, bounds);
+    final points = decimateChartPoints(_pixelPoints(line, bounds));
     if (points.length < 2) return;
 
     final path = _linePath(points);
