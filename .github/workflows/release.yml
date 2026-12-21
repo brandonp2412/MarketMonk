@@ -212,12 +212,18 @@ jobs:
           sed -i "s/msix_version: .*/msix_version: $NEW_MSIX_VERSION/" pubspec.yaml
           echo "Updated pubspec.yaml with new app and MSIX versions"
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tool/releasetool/go.mod
+          cache: false
+
       - name: Prepare handwritten release notes
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python3 scripts/release_notes.py "release-notes/$RELEASE_VERSION.txt" release-notes/current.txt "assets/changelogs/$(date +%s).txt"
-          python3 tool/build_release_history.py --version "$RELEASE_VERSION" --notes release-notes/current.txt
+          (cd tool/releasetool && go build -o "$RUNNER_TEMP/releasetool" .)
+          "$RUNNER_TEMP/releasetool" notes "release-notes/$RELEASE_VERSION.txt" release-notes/current.txt "assets/changelogs/$(date +%s).txt"
+          "$RUNNER_TEMP/releasetool" history --version "$RELEASE_VERSION" --notes release-notes/current.txt
 
       - name: Commit and push version bump
         id: release
@@ -649,9 +655,15 @@ jobs:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/googlePlay.json"
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tool/releasetool/go.mod
+          cache: false
+
       - name: Publish Android App Bundle to Google Play
         run: |
-          python3 scripts/release_notes.py release-notes/current.txt "$RUNNER_TEMP/release-notes/en-US/changelogs/default.txt"
+          (cd tool/releasetool && go build -o "$RUNNER_TEMP/releasetool" .)
+          "$RUNNER_TEMP/releasetool" notes release-notes/current.txt "$RUNNER_TEMP/release-notes/en-US/changelogs/default.txt"
           bundle exec fastlane supply \
             --metadata_path "$RUNNER_TEMP/release-notes" \
             --aab android-aab/app-release.aab \
