@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Distinct series accents derived from the theme, with stable hues by index.
 Color chartSeriesColor(ColorScheme colors, int index) {

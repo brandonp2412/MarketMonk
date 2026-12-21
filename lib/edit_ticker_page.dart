@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart' as material;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart' as material;
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:market_monk/adaptive_layout.dart';
 import 'package:market_monk/accounts/account_manager.dart';

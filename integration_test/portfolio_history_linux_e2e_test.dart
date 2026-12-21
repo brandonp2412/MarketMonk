@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:drift/native.dart';
 import 'package:market_monk/database.dart';
 import 'package:market_monk/profile_data_repository.dart';

@@ -2,7 +2,7 @@ import 'package:market_monk/manual_cash.dart';
 import 'package:market_monk/holdings/manual_cash_dialog.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:market_monk/accounts/account_manager.dart';
 import 'package:market_monk/adaptive_layout.dart';

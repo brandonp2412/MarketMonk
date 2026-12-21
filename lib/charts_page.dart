@@ -5,7 +5,7 @@ import 'dart:math';
 
 import 'package:drafter/drafter.dart';
 import 'package:drift/drift.dart' hide Column;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:market_monk/accounts/account_manager.dart';
 import 'package:market_monk/adaptive_layout.dart';

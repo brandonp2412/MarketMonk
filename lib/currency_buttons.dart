@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:market_monk/utils.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:provider/provider.dart';

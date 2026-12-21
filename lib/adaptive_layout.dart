@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Minimum width at which Market Monk switches to its desktop navigation shell.
 const double desktopLayoutBreakpoint = 840;

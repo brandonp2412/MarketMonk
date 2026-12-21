@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:market_monk/adaptive_layout.dart';
 import 'package:market_monk/accounts/account_manager.dart';
 import 'package:market_monk/desktop_context_menu.dart';

@@ -5,7 +5,7 @@ import 'package:market_monk/historical_valuations.dart';
 import 'package:drafter/drafter.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:market_monk/database.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/charts_page.dart';

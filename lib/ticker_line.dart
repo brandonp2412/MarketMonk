@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:drafter/drafter.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:market_monk/market_line_chart.dart';
 import 'package:market_monk/settings_state.dart';

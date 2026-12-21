@@ -1,5 +1,5 @@
 import 'package:market_monk/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<Color?> showThemeColorPicker(BuildContext context, Color initialColor) =>
     showDialog<Color>(

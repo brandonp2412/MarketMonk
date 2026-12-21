@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
 
 /// Total height this floating dock occupies, including its outer padding.

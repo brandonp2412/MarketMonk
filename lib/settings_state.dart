@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'device_region_currency_stub.dart'
     if (dart.library.io) 'device_region_currency_io.dart';
 import 'package:http/http.dart' as http;
