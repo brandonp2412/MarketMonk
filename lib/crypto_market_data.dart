@@ -26,6 +26,7 @@ const cryptoAssets = <CryptoAsset>[
   CryptoAsset('DOT-USD', 'Polkadot', 'polkadot', 'DOTUSD'),
   CryptoAsset('LINK-USD', 'Chainlink', 'chainlink', 'LINKUSD'),
   CryptoAsset('AVAX-USD', 'Avalanche', 'avalanche-2', 'AVAXUSD'),
+  CryptoAsset('XNO-USD', 'Nano', 'nano', 'NANOUSD'),
 ];
 
 CryptoAsset? cryptoAssetForSymbol(String symbol) {

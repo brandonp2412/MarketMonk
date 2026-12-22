@@ -15,6 +15,10 @@ void main() {
     expect(searchCryptoAssets('monero').single.symbol, 'XMR-USD');
     expect(searchCryptoAssets('unknown'), isEmpty);
     expect(cryptoAssetForSymbol('DOGE-USD')!.krakenPair, 'XDGUSD');
+    expect(searchCryptoAssets('xno').single.symbol, 'XNO-USD');
+    expect(searchCryptoAssets('nano').single.symbol, 'XNO-USD');
+    expect(cryptoAssetForSymbol('XNO-USD')!.llamaId, 'nano');
+    expect(cryptoAssetForSymbol('XNO-USD')!.krakenPair, 'NANOUSD');
 
     final search = YahooFinanceApi(
       searchFetcher: (_) async => http.Response('unavailable', 503),
