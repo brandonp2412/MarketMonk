@@ -1,0 +1,1 @@
+Smoother scrolling on the charts and portfolio pages on phones, the app moves onto the material_ui package and Flutter 3.50.3 underneath, and the release tooling is rewritten in Go for faster releases.
