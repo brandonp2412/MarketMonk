@@ -1,6 +1,6 @@
 name: market_monk
 description: Stock charts and portfolio tracking for Android, Windows, and Linux
-version: 2.0.6+116609
+version: 2.0.6+120609
 environment:
   sdk: ^3.5.4
 dependencies:
