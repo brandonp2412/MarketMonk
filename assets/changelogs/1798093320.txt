@@ -1,0 +1,1 @@
+Fixes the Android version numbers in 2.0.6, which stopped F-Droid from building the update. If you installed 2.0.6 from GitHub, this version will install over it as normal.

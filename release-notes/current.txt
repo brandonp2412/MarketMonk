@@ -1,1 +1,1 @@
-Smoother scrolling on the charts and portfolio pages on phones, the app moves onto the material_ui package and Flutter 3.50.3 underneath, and the release tooling is rewritten in Go for faster releases.
+Fixes the Android version numbers in 2.0.6, which stopped F-Droid from building the update. If you installed 2.0.6 from GitHub, this version will install over it as normal.
