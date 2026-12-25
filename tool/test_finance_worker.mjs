@@ -7,12 +7,15 @@ const origin = "https://brandonp2412.github.io";
 
 test("only finance search and chart routes are accepted", () => {
   assert.equal(parseRequest(new URL(base + "/v1/finance/search?q=ant")).q, "ant");
+  assert.equal(parseRequest(new URL(base + "/v1/finance/lookup?query=ton&type=cryptocurrency&count=100&formatted=false")).q, "ton");
   assert.equal(parseRequest(new URL(base + "/v8/finance/chart/NZDUSD%3DX?interval=1d&range=1d")).symbol, "NZDUSD=X");
   for (const path of [
     "/../ibkr/v1/portfolio",
     "/v8/finance/chart/%2Fetc%2Fpasswd",
     "/v8/finance/chart/ANT?interval=1d&interval=1m",
     "/v1/finance/search?q=ant&url=https://example.com",
+    "/v1/finance/lookup?query=ton&type=equity&count=100&formatted=false",
+    "/v1/finance/lookup?query=ton&type=cryptocurrency&count=100&formatted=false&url=x",
   ]) assert.throws(() => parseRequest(new URL(base + path)));
 });
 

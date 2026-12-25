@@ -148,7 +148,10 @@ func TestPreviewFinanceFallback(t *testing.T) {
 	if _, e = f.marketData(ctx, "/v1/finance/search", "q=AAPL"); e != nil || yahooRequests != 1 {
 		t.Fatal("cache or rate limit failed")
 	}
-	for _, bad := range [][2]string{{"/admin", ""}, {"/v8/finance/chart/../admin", ""}, {"/v1/finance/search", "q="}} {
+	if _, e = f.marketData(ctx, "/v1/finance/lookup", "query=ton&type=cryptocurrency&count=100&formatted=false"); e != nil {
+		t.Fatal(e)
+	}
+	for _, bad := range [][2]string{{"/admin", ""}, {"/v8/finance/chart/../admin", ""}, {"/v1/finance/search", "q="}, {"/v1/finance/lookup", "query=ton&type=equity&count=100&formatted=false"}} {
 		if _, e = f.marketData(ctx, bad[0], bad[1]); e == nil {
 			t.Errorf("accepted %v", bad)
 		}

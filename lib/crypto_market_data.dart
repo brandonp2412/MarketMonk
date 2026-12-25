@@ -5,12 +5,17 @@ import 'package:http/http.dart' as http;
 import 'package:market_monk/ibkr_api.dart';
 
 class CryptoAsset {
-  const CryptoAsset(this.symbol, this.name, this.llamaId, this.krakenPair);
+  const CryptoAsset(this.symbol, this.name, [this.llamaId, this.krakenPair]);
 
   final String symbol;
   final String name;
-  final String llamaId;
-  final String krakenPair;
+
+  /// Null when only Yahoo identifies the coin. Tickers are shared between
+  /// coins, so other providers' ids must never be guessed from the symbol.
+  final String? llamaId;
+  final String? krakenPair;
+
+  String get intradaySource => krakenPair == null ? 'Yahoo' : 'Kraken';
 }
 
 const cryptoAssets = <CryptoAsset>[
@@ -34,8 +39,14 @@ CryptoAsset? cryptoAssetForSymbol(String symbol) {
   for (final asset in cryptoAssets) {
     if (asset.symbol == normalized) return asset;
   }
-  return null;
+  if (!_cryptoSymbol.hasMatch(normalized)) return null;
+  return CryptoAsset(
+    normalized,
+    normalized.substring(0, normalized.length - '-USD'.length),
+  );
 }
+
+final _cryptoSymbol = RegExp(r'^[A-Z0-9][A-Z0-9._-]*-USD$');
 
 List<CryptoAsset> searchCryptoAssets(String query) {
   final normalized = query.trim().toUpperCase();
@@ -108,9 +119,21 @@ class CryptoMarketData {
     return value;
   }
 
+  static String _llamaKey(CryptoAsset asset) {
+    final id = asset.llamaId;
+    if (id == null) throw StateError('No DefiLlama id for ${asset.symbol}');
+    return 'coingecko:$id';
+  }
+
+  static String _krakenPair(CryptoAsset asset) {
+    final pair = asset.krakenPair;
+    if (pair == null) throw StateError('No Kraken pair for ${asset.symbol}');
+    return pair;
+  }
+
   Future<CryptoPriceQuote> currentPrice(CryptoAsset asset) async {
     try {
-      final key = 'coingecko:${asset.llamaId}';
+      final key = _llamaKey(asset);
       final json = await _getJson(
         Uri.https('coins.llama.fi', '/prices/current/$key'),
       );
@@ -127,7 +150,8 @@ class CryptoMarketData {
       }
       return CryptoPriceQuote(_price(quote['price']), 'DefiLlama', observedAt);
     } catch (_) {
-      final result = await _krakenResult(asset.krakenPair, '/0/public/Ticker');
+      final result =
+          await _krakenResult(_krakenPair(asset), '/0/public/Ticker');
       final data = result.first.value as Map<String, dynamic>;
       final last = data['c'] as List<dynamic>;
       return CryptoPriceQuote(
@@ -142,6 +166,9 @@ class CryptoMarketData {
     CryptoAsset asset,
     DateTime from,
   ) async {
+    if (asset.llamaId == null && asset.krakenPair == null) {
+      return _yahooDailyHistory(asset, from);
+    }
     if (DateTime.now().toUtc().difference(from.toUtc()).inDays <= 700) {
       try {
         final candles = await _krakenDailyHistory(asset, from);
@@ -166,16 +193,39 @@ class CryptoMarketData {
     CryptoAsset asset,
     DateTime from,
   ) async {
-    final fromUtc = DateTime.utc(from.year, from.month, from.day);
-    final through = DateTime.now().toUtc().add(const Duration(days: 1));
+    final bars = await _yahooBars(
+      asset,
+      from: DateTime.utc(from.year, from.month, from.day),
+      through: DateTime.now().toUtc().add(const Duration(days: 1)),
+      interval: '1d',
+    );
+    return [
+      for (final bar in bars)
+        CryptoDailyBar(
+          date: DateTime(bar.date.year, bar.date.month, bar.date.day),
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+          volume: bar.volume,
+        ),
+    ];
+  }
+
+  Future<List<CryptoDailyBar>> _yahooBars(
+    CryptoAsset asset, {
+    required DateTime from,
+    required DateTime through,
+    required String interval,
+  }) async {
     final json = await _getJson(
       Uri.https(
         'query1.finance.yahoo.com',
         '/v8/finance/chart/${asset.symbol}',
         {
-          'period1': '${fromUtc.millisecondsSinceEpoch ~/ 1000}',
+          'period1': '${from.millisecondsSinceEpoch ~/ 1000}',
           'period2': '${through.millisecondsSinceEpoch ~/ 1000}',
-          'interval': '1d',
+          'interval': interval,
         },
       ),
     );
@@ -207,7 +257,7 @@ class CryptoMarketData {
         }
         bars.add(
           CryptoDailyBar(
-            date: DateTime(utc.year, utc.month, utc.day),
+            date: utc,
             open: open,
             high: high,
             low: low,
@@ -228,7 +278,7 @@ class CryptoMarketData {
   ) async {
     final fromUtc = DateTime.utc(from.year, from.month, from.day);
     final totalSpan = DateTime.now().toUtc().difference(fromUtc).inDays + 2;
-    final key = 'coingecko:${asset.llamaId}';
+    final key = _llamaKey(asset);
     final byDate = <int, CryptoDailyBar>{};
     for (var offset = 0; offset < totalSpan; offset += 500) {
       final chunkStart = fromUtc.add(Duration(days: offset));
@@ -293,7 +343,7 @@ class CryptoMarketData {
     CryptoAsset asset,
     DateTime from,
   ) async {
-    final values = await _krakenCandles(asset.krakenPair, 1440);
+    final values = await _krakenCandles(_krakenPair(asset), 1440);
     final start = DateTime(from.year, from.month, from.day);
     return values
         .map((value) {
@@ -319,9 +369,33 @@ class CryptoMarketData {
     required int days,
   }) async {
     final interval = days == 1 ? 5 : 15;
-    final values = await _krakenCandles(asset.krakenPair, interval);
-    final start = DateTime.now().toUtc().subtract(Duration(days: days));
+    final now = DateTime.now().toUtc();
+    final start = now.subtract(Duration(days: days));
     final bars = <IbkrHistoricalCandle>[];
+    if (asset.krakenPair == null) {
+      final values = await _yahooBars(
+        asset,
+        from: start,
+        through: now,
+        interval: '${interval}m',
+      );
+      for (final value in values) {
+        if (value.date.isBefore(start)) continue;
+        bars.add(
+          IbkrHistoricalCandle(
+            date: value.date,
+            open: value.open,
+            high: value.high,
+            low: value.low,
+            close: value.close,
+            volume: value.volume.round(),
+          ),
+        );
+      }
+      if (bars.isEmpty) throw StateError('No crypto intraday prices available');
+      return bars;
+    }
+    final values = await _krakenCandles(_krakenPair(asset), interval);
     for (final value in values) {
       final date = DateTime.fromMillisecondsSinceEpoch(
         (value[0] as num).toInt() * 1000,

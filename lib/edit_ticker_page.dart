@@ -347,8 +347,8 @@ class _EditTickerPageState extends State<EditTickerPage> {
                             final results = await stream?.first;
                             if (!mounted || results == null || results.isEmpty)
                               return;
-                            price.text = results.last.candle.close.value
-                                .toStringAsFixed(2);
+                            price.text =
+                                editablePrice(results.last.candle.close.value);
                           },
                           fieldViewBuilder: (
                             BuildContext context,
@@ -543,7 +543,7 @@ class _EditTickerPageState extends State<EditTickerPage> {
                               await findClosestDate(date, tickerSymbol);
                           if (!mounted || closest == null) return;
                           setState(() {
-                            price.text = closest.close.toStringAsFixed(2);
+                            price.text = editablePrice(closest.close);
                             autoSetPrice = true;
                             _purchasedDate = closest.date;
                             purchasedAt.text =

@@ -130,7 +130,7 @@ class IntradayMarketData {
         if (cryptoAsset != null) {
           series = IntradaySeries(
             currency: 'USD',
-            source: 'Kraken',
+            source: cryptoAsset.intradaySource,
             candles: await CryptoMarketData().intradayHistory(
               cryptoAsset,
               days: days,

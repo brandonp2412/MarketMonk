@@ -297,4 +297,183 @@ void main() {
     await sync();
     expect(calls, afterFirst);
   });
+
+  test('any USD pair is crypto without guessing other provider ids', () {
+    final uniswap = cryptoAssetForSymbol(' uni7083-usd ')!;
+    expect(uniswap.symbol, 'UNI7083-USD');
+    expect(uniswap.llamaId, isNull);
+    expect(uniswap.krakenPair, isNull);
+    expect(uniswap.intradaySource, 'Yahoo');
+    expect(cryptoAssetForSymbol('ETH2X-FLI-P-USD'), isNotNull);
+    for (final symbol in ['AAPL', 'BRK-B', 'NZDUSD=X', '-USD', 'BTC-EUR']) {
+      expect(cryptoAssetForSymbol(symbol), isNull, reason: symbol);
+    }
+  });
+
+  test('search merges coins from Yahoo search and lookup', () async {
+    final api = YahooFinanceApi(
+      searchFetcher: (uri) async => http.Response(
+        jsonEncode(
+          uri.path.endsWith('/lookup')
+              ? {
+                  'finance': {
+                    'result': [
+                      {
+                        'documents': [
+                          {'symbol': 'TONIC-USD', 'shortName': 'Tectonic USD'},
+                          {'symbol': 'TON-EUR', 'shortName': 'Toncoin EUR'},
+                          {
+                            'symbol': 'TON11419-USD',
+                            'shortName': 'Toncoin USD',
+                          },
+                          {
+                            'symbol': 'WTON-USD',
+                            'shortName': 'Wrapped TON USD',
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                }
+              : {
+                  'quotes': [
+                    {
+                      'symbol': 'TON',
+                      'shortname': 'Ton Co',
+                      'longname': 'Ton Co',
+                      'exchange': 'NYQ',
+                      'quoteType': 'EQUITY',
+                    },
+                    {
+                      'symbol': 'WTON-USD',
+                      'shortname': 'Wrapped TON USD',
+                      'quoteType': 'CRYPTOCURRENCY',
+                    },
+                  ],
+                },
+        ),
+        200,
+      ),
+    );
+    addTearDown(api.dispose);
+    final results = await api.searchTickers('ton');
+    expect(
+      results.map((result) => result.symbol),
+      ['TON', 'WTON-USD', 'TON11419-USD', 'TONIC-USD'],
+    );
+    expect(results[2].longname, 'Toncoin');
+    expect(results[2].exchange, 'Crypto');
+  });
+
+  test('Yahoo-only coins never ask another provider for prices', () async {
+    final now = DateTime.now().toUtc();
+    final recent = now.subtract(const Duration(minutes: 10));
+    final intervals = <String>[];
+    final service = CryptoMarketData(
+      fetch: (uri) async {
+        expect(uri.host, 'query1.finance.yahoo.com');
+        expect(uri.path, '/v8/finance/chart/PEPE24478-USD');
+        intervals.add(uri.queryParameters['interval']!);
+        return http.Response(
+          jsonEncode({
+            'chart': {
+              'result': [
+                {
+                  'timestamp': [
+                    now
+                            .subtract(const Duration(days: 9))
+                            .millisecondsSinceEpoch ~/
+                        1000,
+                    recent.millisecondsSinceEpoch ~/ 1000,
+                  ],
+                  'indicators': {
+                    'quote': [
+                      {
+                        'open': [0.000004, 0.0000042],
+                        'high': [0.000005, 0.0000044],
+                        'low': [0.000003, 0.0000041],
+                        'close': [0.0000045, 0.0000043],
+                        'volume': [10, null],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      },
+    );
+    final pepe = cryptoAssetForSymbol('PEPE24478-USD')!;
+    final daily =
+        await service.dailyHistory(pepe, now.subtract(const Duration(days: 9)));
+    expect(daily, hasLength(2));
+    expect(daily.last.date, DateTime(recent.year, recent.month, recent.day));
+    final intraday = await service.intradayHistory(pepe, days: 1);
+    expect(intraday.single.close, 0.0000043);
+    await service.intradayHistory(pepe, days: 5);
+    expect(intervals, ['1d', '5m', '15m']);
+  });
+
+  test('a coin younger than the requested range is not refetched', () async {
+    final database = Database.connect(NativeDatabase.memory());
+    addTearDown(database.close);
+    final now = DateTime.now().toUtc();
+    var calls = 0;
+    final service = CryptoMarketData(
+      fetch: (_) async {
+        calls++;
+        return http.Response(
+          jsonEncode({
+            'chart': {
+              'result': [
+                {
+                  'timestamp': [now.millisecondsSinceEpoch ~/ 1000],
+                  'indicators': {
+                    'quote': [
+                      {
+                        'open': [1.0],
+                        'high': [1.2],
+                        'low': [0.9],
+                        'close': [1.1],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      },
+    );
+    for (var i = 0; i < 2; i++) {
+      await syncCandles(
+        'YOUNG123-USD',
+        database: database,
+        cryptoMarketData: service,
+        requiredFrom: now.subtract(const Duration(days: 400)),
+      );
+    }
+    expect(calls, 1);
+    await syncCandles(
+      'YOUNG123-USD',
+      database: database,
+      cryptoMarketData: service,
+      requiredFrom: now.subtract(const Duration(days: 800)),
+    );
+    expect(calls, 2);
+  });
+
+  test('small prices and quantities keep their precision', () {
+    expect(fmtNativeCurrency(0.0000042634, 'USD'), endsWith('0.000004263'));
+    expect(fmtNativeCurrency(0.2195314, 'USD'), endsWith('0.2195'));
+    expect(fmtNativeCurrency(0.5, 'USD'), endsWith('0.50'));
+    expect(fmtNativeCurrency(1234.567, 'USD'), endsWith('1,234.57'));
+    expect(editablePrice(0.0000042634), '0.00000426340');
+    expect(editablePrice(187.33999), '187.34');
+    expect(editableQuantity(0.00012345), '0.00012345');
+    expect(editableQuantity(10), '10.0000');
+  });
 }

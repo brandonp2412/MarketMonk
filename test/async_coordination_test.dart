@@ -11,8 +11,8 @@ void main() {
     final response = Completer<http.Response>();
     var calls = 0;
     final api = YahooFinanceApi(
-      searchFetcher: (_) {
-        calls++;
+      searchFetcher: (uri) {
+        if (uri.path.endsWith('/search')) calls++;
         return response.future;
       },
     );
@@ -34,8 +34,8 @@ void main() {
     silenceTalkerForTest();
     var calls = 0;
     final api = YahooFinanceApi(
-      searchFetcher: (_) async {
-        calls++;
+      searchFetcher: (uri) async {
+        if (uri.path.endsWith('/search')) calls++;
         if (calls == 1) throw StateError('temporary failure');
         return http.Response('{"quotes":[]}', 200);
       },

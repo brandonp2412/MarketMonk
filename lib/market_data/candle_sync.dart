@@ -187,10 +187,12 @@ Future<void> _syncCryptoCandles(
           lastOhlcFrom.isAfter(start) ||
           fetchedAt == null ||
           now.difference(fetchedAt) >= const Duration(minutes: 5));
+  final reachesStart = first != null &&
+      (!canonicalMarketDay(first.date).isAfter(start) ||
+          (lastOhlcFrom != null && !lastOhlcFrom.isAfter(start)));
   if (!forceRefresh &&
       !needsOhlcBackfill &&
-      first != null &&
-      !canonicalMarketDay(first.date).isAfter(start) &&
+      reachesStart &&
       last != null &&
       !canonicalMarketDay(last.date).isBefore(today) &&
       fetchedAt != null &&

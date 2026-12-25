@@ -70,6 +70,15 @@ class YahooFinanceApi {
                 ),
               )
               .toList();
+          final lookup = _lookupCrypto(query);
+          List<StockResult> merge(Iterable<StockResult> found) {
+            final seen = <String>{};
+            return [
+              for (final result in [...crypto, ...found])
+                if (seen.add(result.symbol)) result,
+            ];
+          }
+
           try {
             final response = await _searchFetcher(
               Uri.parse('$_baseUrl?q=${Uri.encodeComponent(query)}'),
@@ -79,7 +88,7 @@ class YahooFinanceApi {
               talker.warning(
                 'Ticker search returned HTTP ${response.statusCode}',
               );
-              return crypto;
+              return merge(await lookup);
             }
 
             final Map<String, dynamic> data = json.decode(response.body);
@@ -87,19 +96,81 @@ class YahooFinanceApi {
 
             // Include EQUITYs, ETFs, and ETNs — all have tradeable candle data.
             const tradeable = {'EQUITY', 'ETF', 'ETN'};
-            final stocks = quotes
-                .where((quote) => tradeable.contains(quote['quoteType']))
-                .map((quote) => StockResult.fromJson(quote))
-                .where(
-                  (stock) => !crypto.any((coin) => coin.symbol == stock.symbol),
-                );
-            return [...crypto, ...stocks];
+            final matches = [
+              for (final quote in quotes)
+                if (tradeable.contains(quote['quoteType']))
+                  StockResult.fromJson(quote)
+                else if (quote['quoteType'] == 'CRYPTOCURRENCY')
+                  ..._cryptoResult(quote['symbol'], quote['shortname']),
+            ];
+            return merge([...matches, ...await lookup]);
           } catch (error, stackTrace) {
             talker.handle(error, stackTrace, 'Ticker search request failed');
-            return crypto;
+            return merge(await lookup);
           }
         },
       );
+
+  static final _coinIdSuffix = RegExp(r'\d+$');
+
+  static Iterable<StockResult> _cryptoResult(Object? symbol, Object? name) {
+    if (symbol is! String || cryptoAssetForSymbol(symbol) == null) {
+      return const [];
+    }
+    final label = name is String && name.isNotEmpty
+        ? name.replaceFirst(RegExp(r' USD$'), '')
+        : symbol;
+    return [
+      StockResult(
+        symbol: symbol,
+        shortname: label,
+        longname: label,
+        exchange: 'Crypto',
+      ),
+    ];
+  }
+
+  /// Yahoo's general search omits many coins that its lookup endpoint lists.
+  Future<List<StockResult>> _lookupCrypto(String query) async {
+    try {
+      final response = await _searchFetcher(
+        Uri.https('query1.finance.yahoo.com', '/v1/finance/lookup', {
+          'query': query,
+          'type': 'cryptocurrency',
+          'count': '100',
+          'formatted': 'false',
+        }),
+      ).timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) {
+        talker.warning('Crypto lookup returned HTTP ${response.statusCode}');
+        return const [];
+      }
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final results = (data['finance'] as Map<String, dynamic>?)?['result'];
+      if (results is! List || results.isEmpty) return const [];
+      final documents = (results.first as Map<String, dynamic>)['documents'];
+      if (documents is! List) return const [];
+      final coins = [
+        for (final document in documents)
+          ..._cryptoResult(document['symbol'], document['shortName']),
+      ];
+      final wanted = query.toUpperCase();
+      bool isExact(StockResult coin) {
+        final ticker = coin.symbol.substring(0, coin.symbol.length - 4);
+        return ticker == wanted ||
+            ticker.replaceFirst(_coinIdSuffix, '') == wanted ||
+            coin.longname.toUpperCase() == wanted;
+      }
+
+      return [
+        ...coins.where(isExact),
+        ...coins.where((coin) => !isExact(coin)),
+      ];
+    } catch (error, stackTrace) {
+      talker.handle(error, stackTrace, 'Crypto lookup failed');
+      return const [];
+    }
+  }
 
   void cancelPendingSearch() {
     _debounceTimer?.cancel();

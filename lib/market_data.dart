@@ -192,11 +192,41 @@ double? verifiedTradeAmountUsd(Trade trade, double rawAmount) {
 String fmtTradeNative(Trade trade, double amount) {
   final raw = trade.rawCurrency;
   if (raw == null) {
-    return amount.toStringAsFixed(2);
+    return editablePrice(amount);
   }
   final code = normalizedQuoteCurrency(raw);
-  return NumberFormat.simpleCurrency(name: code)
-      .format(amount / quoteUnitDivisor(raw));
+  return _formatPrice(
+    NumberFormat.simpleCurrency(name: code),
+    amount / quoteUnitDivisor(raw),
+  );
+}
+
+int _priceDecimals(double value) {
+  final size = value.abs();
+  if (size == 0 || size >= 1 || !size.isFinite) return 2;
+  return (3 - (math.log(size) / math.ln10).floor()).clamp(2, 18);
+}
+
+/// Shows prices below one unit with four significant digits.
+String _formatPrice(NumberFormat format, double value) {
+  final decimals = _priceDecimals(value);
+  if (decimals > 2) format.maximumFractionDigits = decimals;
+  return format.format(value);
+}
+
+/// Price text for an input, without rounding sub-cent prices to zero.
+String editablePrice(double value) {
+  final decimals = _priceDecimals(value);
+  return value.toStringAsFixed(decimals > 2 ? decimals + 2 : 2);
+}
+
+/// Quantity text that keeps small fractions of a coin.
+String editableQuantity(double value) {
+  for (var decimals = 4; decimals < 12; decimals++) {
+    final text = value.toStringAsFixed(decimals);
+    if (double.parse(text) == value) return text;
+  }
+  return value.toStringAsFixed(12);
 }
 
 double candleCentDivisor(StoredCandle candle) {
@@ -305,8 +335,19 @@ String fmtCurrency(double usdValue) {
 /// Example: fmtNativeCurrency(1370.0, 'INR') with display=USD and
 /// allRatesFromUsd['INR']=84 → formats 1370/84 ≈ $16.31.
 String fmtNativeCurrency(double nativeValue, String nativeCurrency) {
-  final nativeRate = requireUsdRate(nativeCurrency);
-  return fmtCurrency(nativeValue / nativeRate);
+  final usdValue = nativeValue / requireUsdRate(nativeCurrency);
+  if (maskCurrencyAmounts) return fmtCurrency(usdValue);
+  final rate = allRatesFromUsd[currency.currencyName ?? 'USD'];
+  if (rate == null || !rate.isFinite || rate <= 0) return '—';
+  return _formatPrice(
+    NumberFormat.currency(
+      locale: currency.locale,
+      name: currency.currencyName,
+      symbol: currency.currencySymbol,
+      decimalDigits: currency.decimalDigits,
+    ),
+    usdValue * rate,
+  );
 }
 
 /// Compact display-currency label for chart axes (e.g. $1.2K).

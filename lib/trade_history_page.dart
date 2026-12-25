@@ -822,9 +822,9 @@ class _EditTradeDialogState extends State<_EditTradeDialog> {
     super.initState();
     _isBuy = widget.trade.tradeType == 'open';
     _qty = TextEditingController(
-      text: widget.trade.quantity.abs().toStringAsFixed(4),
+      text: editableQuantity(widget.trade.quantity.abs()),
     );
-    _price = TextEditingController(text: widget.trade.price.toStringAsFixed(2));
+    _price = TextEditingController(text: editablePrice(widget.trade.price));
     _realizedPL = TextEditingController(
       text: widget.trade.realizedPL.toStringAsFixed(2),
     );

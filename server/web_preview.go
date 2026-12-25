@@ -25,6 +25,7 @@ const previewUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/125
 const previewMax = 16 << 20
 
 var (
+	previewCount      = regexp.MustCompile("^[0-9]{1,3}$")
 	previewSymbol     = regexp.MustCompile("^[A-Za-z0-9._^=-]{1,48}$")
 	previewIBKRSymbol = regexp.MustCompile("^[A-Za-z0-9._^-]{1,48}$")
 	previewRange      = regexp.MustCompile("^([0-9]{1,3})(d|mo|y)$")
@@ -339,6 +340,12 @@ func (f *previewFinance) marketData(ctx context.Context, path, raw string) ([]by
 			return nil, previewInputError("Invalid search term")
 		}
 		load = func() (obj, error) { return f.search(ctx, term) }
+	} else if path == "/v1/finance/lookup" {
+		term := strings.TrimSpace(q.Get("query"))
+		if term == "" || len(term) > 50 || len(q) != 4 || q.Get("type") != "cryptocurrency" || !previewCount.MatchString(q.Get("count")) || q.Get("formatted") != "false" {
+			return nil, previewInputError("Invalid lookup")
+		}
+		load = func() (obj, error) { return obj{"finance": obj{"result": []obj{}}}, nil }
 	} else if strings.HasPrefix(path, "/v8/finance/chart/") {
 		symbol := strings.TrimPrefix(path, "/v8/finance/chart/")
 		if !previewSymbol.MatchString(symbol) {

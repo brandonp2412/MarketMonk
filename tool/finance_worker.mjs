@@ -16,6 +16,12 @@ export function parseRequest(url) {
     if (!q || q.length > 50 || [...query.keys()].some(k => k !== "q")) throw Error("Invalid search");
     return {path: "/v1/finance/search", query, q};
   }
+  if (url.pathname === PREFIX + "/v1/finance/lookup") {
+    const q = query.get("query")?.trim();
+    if (!q || q.length > 50 || [...query.keys()].some(k => !["query", "type", "count", "formatted"].includes(k))) throw Error("Invalid lookup");
+    if (query.get("type") !== "cryptocurrency" || !/^\d{1,3}$/.test(query.get("count") ?? "") || query.get("formatted") !== "false") throw Error("Invalid lookup");
+    return {path: "/v1/finance/lookup", query, q};
+  }
   const m = url.pathname.match(/^\/api\/finance\/v8\/finance\/chart\/([A-Za-z0-9._^=%-]{1,144})$/);
   if (!m) throw Error("Unsupported route");
   const symbol = decodeURIComponent(m[1]);
