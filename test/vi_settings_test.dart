@@ -15,6 +15,8 @@ import 'sqlite_test_support.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(ViKeyState.instance.resetForTesting);
+
   tearDown(() {
     ViNavigation.instance.target = null;
     ModalRouteTracker.instance.modalDepth = 0;
@@ -92,9 +94,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Runs first: the test binding clears HardwareKeyboard handlers after every
-  // test, and ViKeyState installs its modifier tracker only once per process.
-  // The shift capture only works if this test's dialog performs the install.
   testWidgets('shift captures an uppercase key and cancel keeps the old key',
       (tester) async {
     final settings = await pumpSettings(tester, const Size(1200, 900));

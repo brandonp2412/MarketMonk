@@ -167,6 +167,8 @@ void main() {
         baseUrl: 'https://ibkr.example.test/base/',
         token: 'secret-token',
       ),
+      // The shared pacer may belong to an earlier widget test's fake clock.
+      historicalPacer: IbkrHistoricalPacer(spacing: Duration.zero),
       get: (uri, {headers}) async {
         requestedUri = uri;
         return http.Response(

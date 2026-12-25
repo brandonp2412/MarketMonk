@@ -11,6 +11,8 @@ void main() {
     'release history covers tagged versions',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
+      // A widget test may have cached this load inside its fake clock.
+      rootBundle.clear();
       final releases = jsonDecode(
         await rootBundle.loadString('assets/release_history.json'),
       ) as List<dynamic>;
@@ -45,23 +47,26 @@ void main() {
   );
 
   testWidgets("What's New loads more releases at the bottom", (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: WhatsNew()));
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-    });
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.text("What's New"), findsOneWidget);
     final releases = jsonDecode(
       File('assets/release_history.json').readAsStringSync(),
     ) as List<dynamic>;
     final count = releases.length;
-    expect(
-      find.text((releases.first as Map<String, dynamic>)['version'] as String),
-      findsOneWidget,
-    );
+    final latest = find
+        .text((releases.first as Map<String, dynamic>)['version'] as String);
+    rootBundle.clear();
+    await tester.pumpWidget(const MaterialApp(home: WhatsNew()));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    for (var i = 0; i < 250 && latest.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("What's New"), findsOneWidget);
+    expect(latest, findsOneWidget);
     expect(find.text('Unable to load release notes.'), findsNothing);
 
     final scrollable = find.byType(Scrollable).last;

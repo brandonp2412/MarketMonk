@@ -8,6 +8,7 @@ import 'package:market_monk/main.dart';
 import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/sqlite_settings.dart';
+import 'package:market_monk/utils.dart';
 
 export 'package:market_monk/sqlite_settings.dart';
 
@@ -39,6 +40,10 @@ Future<void> seedTestSqlite(Map<String, Object?> values) async {
     setProfileDataDatabaseForTesting(null);
     setMarketDataDatabaseForTesting(null);
     _profileDataTestDatabase = null;
+    // Exchange rates are global, so one test's rates would change the next.
+    allRatesFromUsd
+      ..clear()
+      ..['USD'] = 1.0;
     await profileData.close();
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 const viReservedKeys = {'f', 'F', '?', ',', '1', '2', '3'};
@@ -61,6 +62,15 @@ class ViKeyState {
     if (_installed) return;
     _installed = true;
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
+
+  /// The test binding drops keyboard handlers after every test, so each test
+  /// has to be able to install this one again.
+  @visibleForTesting
+  void resetForTesting() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    _installed = false;
+    _pressed.clear();
   }
 
   bool _handleKeyEvent(KeyEvent event) {
