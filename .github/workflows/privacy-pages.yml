@@ -92,14 +92,17 @@ jobs:
       - name: Upload web app and documentation
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
+          # A re-run keeps the old artifact, and two with one name fail the deploy.
+          name: github-pages-${{ github.run_attempt }}
           path: ./build/web
 
       - name: Wait for Pages artifact metadata
         env:
           GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
         run: |
           for attempt in {1..15}; do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q '[0-9]'; then
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == env.ARTIFACT and .expired == false) | .id' | grep -q '[0-9]'; then
               exit 0
             fi
             sleep 4
@@ -110,3 +113,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
