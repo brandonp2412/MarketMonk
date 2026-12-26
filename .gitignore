@@ -53,3 +53,4 @@ android/build/
 
 .wrangler/
 /AGENTS.md
+fastlane/report.xml

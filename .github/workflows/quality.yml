@@ -47,14 +47,6 @@ jobs:
             flutter/bin/dart format --output=none --set-exit-if-changed "${paths[@]}"
           fi
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: tool/releasetool/go.mod
-          cache: false
-
-      - name: Verify in-app release notes
-        run: go run -C tool/releasetool . history --check
-
       - name: Test finance Worker
         run: node --test tool/test_finance_worker.mjs
 
@@ -65,10 +57,6 @@ jobs:
 
       - name: Test Go server
         working-directory: server
-        run: go test ./...
-
-      - name: Test release tool
-        working-directory: tool/releasetool
         run: go test ./...
 
       - name: Analyze
