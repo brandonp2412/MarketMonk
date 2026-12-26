@@ -115,10 +115,13 @@ func (s *nativeSession) finish(id int64, e error) {
 func (s *nativeSession) HistoricalDataEnd(id int64, _, _ string) { s.finish(id, nil) }
 func (s *nativeSession) ContractDetailsEnd(id int64)             { s.finish(id, nil) }
 func (s *nativeSession) Error(id, tm, code int64, msg, advanced string) {
-	if id >= 0 && code != 2104 && code != 2106 && code != 2158 {
+	if id >= 0 && !nativeWarning(code) {
 		s.finish(id, fmt.Errorf("IBKR error %d: %s", code, msg))
 	}
 }
+
+// IBKR reserves 2100-2199 for warnings, sent alongside a request that still completes.
+func nativeWarning(code int64) bool { return code >= 2100 && code < 2200 }
 func (s *nativeSession) request() (int64, *nativeRequest) {
 	id := s.next.Add(1)
 	r := &nativeRequest{done: make(chan error, 1)}
