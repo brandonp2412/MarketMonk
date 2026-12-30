@@ -67,8 +67,6 @@ extension _ChartStockLoading on ChartsPageState {
     final item = items[_viChartFocusIndex];
     final favoriteIndex = _favoriteStocks.indexOf(item);
     _updateState(() {
-      _showCombined = false;
-      _accountingValueAccount = null;
       _selectedFavorites
         ..clear()
         ..addAll(favoriteIndex >= 0 ? [item] : const []);

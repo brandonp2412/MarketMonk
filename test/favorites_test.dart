@@ -31,7 +31,7 @@ Future<void> _pumpApp(
 }
 
 void main() {
-  testWidgets('mobile favorites sit in the empty search bar', (tester) async {
+  testWidgets('mobile favorites align with the period chips', (tester) async {
     await seedTestSqlite({
       'favoriteStocks': ['AAPL', 'MSFT'],
     });
@@ -47,22 +47,11 @@ void main() {
 
     await _pumpApp(tester, testAccountManager());
 
-    final bar = tester.getRect(find.byType(SearchBar));
-    final favorite = tester.getRect(find.byType(FavoriteChartCard).first);
-    expect(bar.contains(favorite.center), isTrue);
-    expect(find.text('Search stocks...'), findsNothing);
-    expect(
-      tester
-          .widget<FavoriteChartCard>(find.byType(FavoriteChartCard).first)
-          .compact,
-      isTrue,
-    );
-
-    // Tapping the bar away from a favorite starts a search.
-    await tester.tapAt(Offset(bar.right - 110, bar.center.dy));
-    await tester.pumpAndSettle();
-    expect(find.byType(FavoriteChartCard), findsNothing);
-    expect(find.text('Search stocks...'), findsOneWidget);
+    final periodLeft =
+        tester.getTopLeft(find.byKey(const Key('chart-period-1d'))).dx;
+    final favoriteLeft =
+        tester.getTopLeft(find.byType(FavoriteChartCard).first).dx;
+    expect(favoriteLeft, periodLeft);
   });
 
   testWidgets('desktop vi navigation focuses favorites then portfolios', (
@@ -206,10 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(prefs.getStringList('favoriteStocks'), ['AAPL']);
-    expect(
-      tester.widget<FavoriteChartCard>(find.byType(FavoriteChartCard)).selected,
-      isFalse,
-    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -219,10 +205,7 @@ void main() {
 
     await tester.tap(find.text('AAPL'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<FavoriteChartCard>(find.byType(FavoriteChartCard)).selected,
-      isTrue,
-    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     await tester.longPress(find.text('AAPL'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove favorite'));
@@ -270,6 +253,7 @@ void main() {
       await _pumpApp(tester, accounts);
 
       expect(find.text('AAPL'), findsOneWidget);
+      expect(find.textContaining('190'), findsWidgets);
       expect(find.text('+11.76%'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('chart-period-5d')));
@@ -285,12 +269,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Favorite'), findsNothing);
-      expect(
-        tester
-            .widget<FavoriteChartCard>(find.byType(FavoriteChartCard))
-            .selected,
-        isTrue,
-      );
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
       final chart =
           tester.widget<MarketLineChart>(find.byType(MarketLineChart));
       expect(chart.series.single.name, 'AAPL');
@@ -301,12 +280,7 @@ void main() {
 
       await tester.tap(find.text('AAPL'));
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FavoriteChartCard>(find.byType(FavoriteChartCard))
-            .selected,
-        isFalse,
-      );
+      expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
       expect(find.byType(MarketLineChart), findsNothing);
       expect(find.text('AAPL'), findsOneWidget);
       final prefs = await SqliteSettings.getInstance();

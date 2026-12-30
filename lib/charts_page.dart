@@ -155,7 +155,7 @@ class ChartsPageState extends State<ChartsPage>
     with AutomaticKeepAliveClientMixin {
   void _updateState(VoidCallback update) => setState(update);
 
-  bool _showCombined = true;
+  bool _showCombined = false;
   String? _accountingValueAccount;
   Map<
       String,
@@ -695,6 +695,7 @@ class ChartsPageState extends State<ChartsPage>
           bottom: desktop ? 24 : 0,
         ),
         children: [
+          _buildTimeChips(),
           if (_mode == _ChartMode.stock)
             ..._buildStockContent(settings)
           else
@@ -743,25 +744,37 @@ class ChartsPageState extends State<ChartsPage>
       ('10y', 10, 0, 0),
     ];
 
-    final selected = _customChartRange == null
-        ? options.indexWhere(
-            (option) =>
-                option.$2 == years && option.$3 == months && option.$4 == days,
-          )
-        : -1;
-    return Padding(
-      key: const Key('chart-period-tabs'),
-      padding: const EdgeInsets.only(top: 4),
-      child: ChartPeriodTabs(
-        labels: [for (final option in options) option.$1],
-        selectedIndex: selected < 0 ? null : selected,
-        onSelected: (index) => _onPeriodSelected(
-          selectedYears: options[index].$2,
-          selectedMonths: options[index].$3,
-          selectedDays: options[index].$4,
+    final chips = [
+      for (final (label, optionYears, optionMonths, optionDays) in options)
+        ChartPeriodChip(
+          key: Key('chart-period-$label'),
+          label: label,
+          selected: _customChartRange == null &&
+              optionYears == years &&
+              optionMonths == months &&
+              optionDays == days,
+          onTap: () => _onPeriodSelected(
+            selectedYears: optionYears,
+            selectedMonths: optionMonths,
+            selectedDays: optionDays,
+          ),
         ),
+    ];
+
+    final picker = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          for (final chip in chips)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: chip,
+            ),
+        ],
       ),
     );
+    return isDesktopLayout(context) ? Center(child: picker) : picker;
   }
 
   static const double _stockSummaryHeight = 54;
@@ -782,7 +795,6 @@ class ChartsPageState extends State<ChartsPage>
             child: Text('$symbol: ${_favoriteIntradayErrors[symbol]}'),
           ),
       _buildPortfolioChart(context, settings, accountColors),
-      _buildTimeChips(),
       _buildPortfolioSummary(context, accountColors),
       if (isDesktopLayout(context)) _buildPortfolioChartControls(),
     ];

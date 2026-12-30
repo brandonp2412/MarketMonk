@@ -34,7 +34,6 @@ extension _ChartStockView on ChartsPageState {
           builder: (context, snapshot) =>
               _buildStockChart(context, snapshot, settings),
         ),
-      _buildTimeChips(),
       if (_usesIntraday && _intradaySeries != null)
         Padding(
           padding: EdgeInsets.symmetric(

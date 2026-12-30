@@ -70,40 +70,10 @@ extension _ChartFavoriteWidgets on ChartsPageState {
     );
   }
 
-  /// Favorites as compact chips inside the empty mobile search bar.
-  Widget _buildSearchFavorites() => ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _favoriteStocks.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final symbol = _favoriteStocks[index];
-          return Center(
-            child: FavoriteChartCard(
-              compact: true,
-              symbol: symbol,
-              displayName: _favoriteNames[symbol] ?? symbol,
-              periodStart: _requiredCandleStart(),
-              periodDays: days,
-              visibleRange: _customChartRange,
-              intraday: _usesIntraday &&
-                  _selectedFavorites.contains(symbol) &&
-                  (days != 5 || _favoriteIntraday.containsKey(symbol)),
-              intradaySeries: _favoriteIntraday[symbol],
-              isActive: widget.isActive,
-              selected: _selectedFavorites.contains(symbol),
-              focused: _isViFocusedFavorite(symbol),
-              selectionColor: _favoriteColor(symbol),
-              onTap: () => _selectFavorite(symbol),
-              onLongPress: () => _showFavoriteActions(symbol),
-            ),
-          );
-        },
-      );
-
   Widget _buildFavoritesRow() {
     final hasFavorites = _favoriteStocks.isNotEmpty;
+    if (!hasFavorites) return const SizedBox.shrink();
     final desktop = isDesktopLayout(context);
-    if (!hasFavorites || !desktop) return const SizedBox.shrink();
     return Padding(
       padding: EdgeInsets.fromLTRB(
         desktop ? desktopPagePadding.left : 11,
