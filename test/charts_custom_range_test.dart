@@ -3,6 +3,7 @@ import 'package:drafter/painting.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:market_monk/charts/chart_widgets.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/provisional_portfolio.dart';
 import 'package:market_monk/ibkr_api.dart';
@@ -101,21 +102,17 @@ void main() {
           .buildScene(tester.getSize(find.byType(ChartCanvas)));
     }
 
-    double periodBorderWidth() {
-      final container = tester.widget<AnimatedContainer>(
-        find
-            .descendant(
-              of: find.byKey(const Key('chart-period-2m')),
-              matching: find.byType(AnimatedContainer),
-            )
-            .first,
-      );
-      return ((container.decoration! as BoxDecoration).border! as Border)
-          .top
-          .width;
-    }
+    bool periodSelected() =>
+        tester
+            .widget<ChartPeriodTabs>(find.byType(ChartPeriodTabs))
+            .selectedIndex ==
+        3;
+    final defaultRow = find.byKey(const Key('chart-account-selector-Default'));
 
-    expect(periodBorderWidth(), 2);
+    expect(periodSelected(), isTrue);
+    await tester.tap(defaultRow);
+    await tester.pumpAndSettle();
+    expect(scene().marks.map((mark) => mark.index).toSet(), {0, 1, 2, 3, 4, 5});
     final chartOrigin = tester.getTopLeft(find.byType(ChartCanvas));
     final mark = scene().marks.firstWhere((mark) => mark.index == 3);
     final mouse = await tester.startGesture(
@@ -132,45 +129,29 @@ void main() {
     await tester.tap(find.text('Start from this date'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('chart-clear-filter')), findsOneWidget);
-    expect(periodBorderWidth(), 1);
+    expect(periodSelected(), isFalse);
     expect(scene().marks.map((mark) => mark.index).toSet(), {3, 4, 5});
-    for (final line in [0, 1]) {
-      expect(
-        scene().marks.firstWhere((mark) => mark.seriesIndex == line).value,
-        0,
-      );
-    }
-    expect(scene().scale!.maxValue, lessThan(3));
+    // A single portfolio is drawn in dollars, so the range is not rebased.
+    expect(scene().marks.first.value, closeTo(746.5, 1e-9));
 
-    await tester.tap(find.byKey(const Key('chart-account-selector-Default')));
+    // Back to the total and to Default again keeps the custom start.
+    await tester.tap(defaultRow);
     await tester.pumpAndSettle();
-    expect(scene().marks.map((mark) => mark.index).toSet(), {2, 3, 4});
-    expect(periodBorderWidth(), 1);
-    await tester.tap(find.byKey(const Key('chart-account-selector-Default')));
-    await tester.pumpAndSettle();
-    expect(scene().marks.map((mark) => mark.index).toSet(), {3, 4, 5});
-    for (final line in [0, 1]) {
-      expect(
-        scene().marks.firstWhere((mark) => mark.seriesIndex == line).value,
-        0,
-      );
-    }
-    await tester.tap(find.byKey(const Key('chart-account-selector-Default')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('chart-account-selector-Second')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ChartCanvas), findsNothing);
-    await tester.tap(find.text('Show all'));
+    expect(find.byKey(const Key('chart-clear-filter')), findsOneWidget);
+    expect(periodSelected(), isFalse);
+    await tester.tap(defaultRow);
     await tester.pumpAndSettle();
     expect(scene().marks.map((mark) => mark.index).toSet(), {3, 4, 5});
-    expect(periodBorderWidth(), 1);
+    // A single portfolio is drawn in dollars, so the range is not rebased.
+    expect(scene().marks.first.value, closeTo(746.5, 1e-9));
+
     await tester.tap(find.byKey(const Key('chart-clear-filter')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('chart-clear-filter')), findsNothing);
     expect(scene().marks.map((mark) => mark.index).toSet(), {0, 1, 2, 3, 4, 5});
     await tester.tap(find.byKey(const Key('chart-period-2m')));
     await tester.pumpAndSettle();
-    expect(periodBorderWidth(), 2);
+    expect(periodSelected(), isTrue);
     expect(find.byTooltip('Reset zoom'), findsNothing);
     expect(scene().marks.map((mark) => mark.index).toSet(), {0, 1, 2, 3, 4, 5});
   });

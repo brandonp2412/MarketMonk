@@ -232,10 +232,11 @@ void main() {
       find.descendant(of: manualRow, matching: find.text('+\$5.00')),
       findsOneWidget,
     );
-    final combinedRow =
-        find.byKey(const Key('chart-account-selector-combined'));
     expect(
-      find.descendant(of: combinedRow, matching: find.text('\$415.00')),
+      find.descendant(
+        of: find.byKey(const Key('portfolio-chart-header')),
+        matching: find.text('\$415.00'),
+      ),
       findsOneWidget,
     );
   });

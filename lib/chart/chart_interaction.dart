@@ -10,6 +10,8 @@ class _MarketLineChartInteraction extends StatefulWidget {
   final (int, int)? range;
   final ValueChanged<(int, int)?>? onRangeChanged;
   final bool pickRange;
+  final String? endLabel;
+  final int endLabelSeries;
   const _MarketLineChartInteraction({
     required this.renderer,
     required this.rowLabel,
@@ -20,6 +22,8 @@ class _MarketLineChartInteraction extends StatefulWidget {
     this.range,
     this.onRangeChanged,
     this.pickRange = false,
+    this.endLabel,
+    this.endLabelSeries = 0,
   });
 
   @override
@@ -220,6 +224,15 @@ class _MarketLineChartInteractionState
                     .where((mark) => mark.index == _tapRangeStart)
                     .firstOrNull
                     ?.center;
+            PlotMark? endMark;
+            if (widget.endLabel != null) {
+              for (final mark in scene.marks) {
+                if (mark.seriesIndex != widget.endLabelSeries) continue;
+                if (endMark == null || mark.index > endMark.index) {
+                  endMark = mark;
+                }
+              }
+            }
             final rangeStartX = _dragStart?.dx;
             final rangeEndX = _dragX;
             final rangeLeft =
@@ -454,6 +467,14 @@ class _MarketLineChartInteractionState
                             ),
                           ),
                         ],
+                        if (endMark != null)
+                          _EndLabel(
+                            key: const Key('chart-end-label'),
+                            label: widget.endLabel!,
+                            point: endMark.center,
+                            color: endMark.color,
+                            top: bounds?.top ?? 0,
+                          ),
                         Positioned.fill(
                           child: IgnorePointer(
                             child: RepaintBoundary(
@@ -482,4 +503,81 @@ class _MarketLineChartInteractionState
       ),
     );
   }
+}
+
+/// A small label beside the last point of a line, with a dot on the point.
+class _EndLabel extends StatelessWidget {
+  final String label;
+  final Offset point;
+  final Color color;
+  final double top;
+
+  const _EndLabel({
+    super.key,
+    required this.label,
+    required this.point,
+    required this.color,
+    required this.top,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const dot = 8.0;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: point.dx - dot / 2,
+              top: point.dy - dot / 2,
+              width: dot,
+              height: dot,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            ),
+            CustomSingleChildLayout(
+              delegate: _EndLabelLayout(point: point, top: top),
+              child: Material(
+                color: theme.colorScheme.surfaceContainerHigh,
+                shape: StadiumBorder(side: BorderSide(color: color)),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  child: Text(label, style: theme.textTheme.labelMedium),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EndLabelLayout extends SingleChildLayoutDelegate {
+  final Offset point;
+  final double top;
+
+  const _EndLabelLayout({required this.point, required this.top});
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final x = (point.dx - childSize.width - 6)
+        .clamp(0.0, max(0.0, size.width - childSize.width))
+        .toDouble();
+    final above = point.dy - childSize.height - 10;
+    final y = above >= top ? above : point.dy + 10;
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_EndLabelLayout oldDelegate) =>
+      oldDelegate.point != point || oldDelegate.top != top;
 }

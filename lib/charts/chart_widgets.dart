@@ -9,57 +9,6 @@ import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/utils.dart';
 
-/// A chip button styled after Flexify's DaySelector — animated border
-/// highlights the selected state.
-class ChartPeriodChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const ChartPeriodChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: selected
-              ? colorScheme.primary.withValues(alpha: 0.7)
-              : colorScheme.outline.withValues(alpha: 0.3),
-          width: selected ? 2 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Center(
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                style: TextStyle(color: colorScheme.onSurface, fontSize: 13),
-                child: Text(label),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A chip-styled action button (no toggle state, always consistent border).
 class ChartActionChip extends StatelessWidget {
   final IconData icon;
@@ -111,6 +60,71 @@ class ChartActionChip extends StatelessWidget {
   }
 }
 
+/// The chart period picker: a scrollable Material [TabBar] of period labels.
+///
+/// [selectedIndex] is null for a custom range, which hides the indicator.
+class ChartPeriodTabs extends StatefulWidget {
+  final List<String> labels;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  const ChartPeriodTabs({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  @override
+  State<ChartPeriodTabs> createState() => _ChartPeriodTabsState();
+}
+
+class _ChartPeriodTabsState extends State<ChartPeriodTabs>
+    with SingleTickerProviderStateMixin {
+  late TabController _controller = _newController();
+
+  TabController _newController() => TabController(
+        length: widget.labels.length,
+        initialIndex: widget.selectedIndex ?? 0,
+        vsync: this,
+      );
+
+  @override
+  void didUpdateWidget(ChartPeriodTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.labels.length != widget.labels.length) {
+      _controller.dispose();
+      _controller = _newController();
+    } else if (widget.selectedIndex != null &&
+        widget.selectedIndex != _controller.index) {
+      _controller.animateTo(widget.selectedIndex!);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TabBar(
+        controller: _controller,
+        isScrollable: true,
+        tabAlignment: TabAlignment.center,
+        dividerHeight: 0,
+        indicator: widget.selectedIndex == null ? const BoxDecoration() : null,
+        labelColor: widget.selectedIndex == null
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : null,
+        onTap: widget.onSelected,
+        tabs: [
+          for (final label in widget.labels)
+            Tab(key: Key('chart-period-$label'), text: label),
+        ],
+      );
+}
+
 /// A small card showing a favorited symbol's latest price and selected period change,
 /// used in the favorites row on the portfolio landing view.
 class FavoriteChartCard extends StatelessWidget {
@@ -132,6 +146,10 @@ class FavoriteChartCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
+  /// Shows only the name and period change in a Material chip, for the
+  /// favorites that sit inside the mobile search bar.
+  final bool compact;
+
   const FavoriteChartCard({
     super.key,
     required this.symbol,
@@ -147,6 +165,7 @@ class FavoriteChartCard extends StatelessWidget {
     required this.selectionColor,
     required this.onTap,
     required this.onLongPress,
+    this.compact = false,
   });
 
   @override
@@ -169,6 +188,65 @@ class FavoriteChartCard extends StatelessWidget {
           .watch(),
       _ => const Stream<List<StoredCandle>>.empty()
     };
+
+    final candleStream = intraday
+        ? Stream.value([
+            for (final bar
+                in intradaySeries?.candles.reversed ?? <IbkrHistoricalCandle>[])
+              StoredCandle(
+                symbol: canonicalMarketSymbol(symbol),
+                date: bar.date.toLocal(),
+                open: bar.open,
+                high: bar.high,
+                low: bar.low,
+                close: bar.close,
+                adjClose: bar.close,
+                volume: bar.volume,
+              ),
+          ])
+        : stream;
+    if (compact) {
+      return Semantics(
+        key: Key('chart-favorite-$symbol'),
+        button: true,
+        selected: selected,
+        focused: focused,
+        child: GestureDetector(
+          onLongPress: onLongPress,
+          child: FilterChip(
+            selected: selected || focused,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onSelected: (_) => onTap(),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(displayName),
+                StreamBuilder<List<StoredCandle>>(
+                  stream: candleStream,
+                  builder: (context, snapshot) {
+                    final pct = _periodChange(snapshot.data);
+                    if (pct == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%',
+                        style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                              color: pct >= 0
+                                  ? financialGainColor(context)
+                                  : financialLossColor(context),
+                            ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       key: Key('chart-favorite-$symbol'),
@@ -228,23 +306,7 @@ class FavoriteChartCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   StreamBuilder<List<StoredCandle>>(
-                    stream: intraday
-                        ? Stream.value([
-                            for (final bar
-                                in intradaySeries?.candles.reversed ??
-                                    <IbkrHistoricalCandle>[])
-                              StoredCandle(
-                                symbol: canonicalMarketSymbol(symbol),
-                                date: bar.date.toLocal(),
-                                open: bar.open,
-                                high: bar.high,
-                                low: bar.low,
-                                close: bar.close,
-                                adjClose: bar.close,
-                                volume: bar.volume,
-                              ),
-                          ])
-                        : stream,
+                    stream: candleStream,
                     builder: (context, snapshot) {
                       final candles = snapshot.data;
                       if (candles == null || candles.isEmpty) {
@@ -306,6 +368,24 @@ class FavoriteChartCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+extension on FavoriteChartCard {
+  double? _periodChange(List<StoredCandle>? candles) {
+    if (candles == null || candles.length < 2) return null;
+    final range = visibleRange;
+    final visible = range == null
+        ? candles
+        : candles
+            .where(
+              (candle) =>
+                  !candle.date.isBefore(range.$1) &&
+                  !candle.date.isAfter(range.$2),
+            )
+            .toList();
+    if (visible.length < 2) return null;
+    return safePercentChange(visible.last.close, visible.first.close);
   }
 }
 

@@ -155,6 +155,11 @@ class MarketLineChart extends StatelessWidget {
   /// Renders the grid and axes without price values.
   final bool loading;
 
+  /// Text pinned to the last point of series [endLabelSeries], such as its
+  /// current value.
+  final String? endLabel;
+  final int endLabelSeries;
+
   const MarketLineChart({
     super.key,
     required this.series,
@@ -181,6 +186,8 @@ class MarketLineChart extends StatelessWidget {
     this.onRangeChanged,
     this.pickRange = false,
     this.loading = false,
+    this.endLabel,
+    this.endLabelSeries = 0,
   });
 
   @visibleForTesting
@@ -338,6 +345,8 @@ class MarketLineChart extends StatelessWidget {
       range: range,
       onRangeChanged: onRangeChanged,
       pickRange: pickRange,
+      endLabel: endLabel,
+      endLabelSeries: endLabelSeries,
     );
   }
 }
