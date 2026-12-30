@@ -15,6 +15,7 @@ import 'package:market_monk/logging.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/sqlite_settings.dart';
+import 'package:market_monk/touch_resampling.dart';
 import 'package:market_monk/vi_hotkeys.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -29,7 +30,12 @@ export 'app.dart';
 Future<void> main() async {
   await runZonedGuarded<Future<void>>(
     () async {
-      WidgetsFlutterBinding.ensureInitialized();
+      final binding = WidgetsFlutterBinding.ensureInitialized();
+      enableTouchResampling(
+        binding,
+        platform: defaultTargetPlatform,
+        displays: binding.platformDispatcher.displays,
+      );
       installDebugErrorWidget();
       installDesktopDebugHotkeys();
       backgroundNetworkCoordinator.observeAppLifecycle();
