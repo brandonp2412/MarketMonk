@@ -71,98 +71,87 @@ extension _ChartFavoriteWidgets on ChartsPageState {
   }
 
   Widget _buildFavoritesRow() {
-    final hasFavorites = _favoriteStocks.isNotEmpty;
-    if (!hasFavorites) return const SizedBox.shrink();
+    final showCombined = context.read<AccountManager>().accounts.isNotEmpty;
+    final leading = showCombined ? 1 : 0;
+    final count = leading + _favoriteStocks.length;
+    if (count == 0) return const SizedBox.shrink();
     final desktop = isDesktopLayout(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         desktop ? desktopPagePadding.left : 11,
-        12,
+        8,
         desktop ? desktopPagePadding.left : 11,
         8,
       ),
-      child: Column(
-        children: [
-          if (hasFavorites) ...[
-            SizedBox(
-              height: 64,
-              child: Align(
-                alignment: desktop ? Alignment.center : Alignment.centerLeft,
-                child: ListView.builder(
-                  shrinkWrap: desktop,
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: desktop ? 16 : 0),
-                  itemCount: _favoriteStocks.length,
-                  itemBuilder: (context, index) {
-                    final symbol = _favoriteStocks[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: DesktopContextMenu(
-                        actions: [
-                          DesktopMenuAction(
-                            context.l10n.text('Rename'),
-                            () => runDetachedTask(
-                              _renameFavorite(symbol),
-                              'Failed to rename favorite',
-                            ),
-                            icon: Icons.edit_rounded,
-                          ),
-                          DesktopMenuAction(
-                            context.l10n.text('Open chart'),
-                            () => _selectSymbol(symbol),
-                            icon: Icons.show_chart_rounded,
-                          ),
-                          DesktopMenuAction(
-                            context.l10n.text('Remove favorite'),
-                            () => _toggleFavorite(symbol),
-                            icon: Icons.star_border_rounded,
-                          ),
-                          if (!context
-                              .read<AccountManager>()
-                              .ibkrConfigFor()
-                              .enabled)
-                            DesktopMenuAction(
-                              context.l10n.text('Add trade'),
-                              () => Navigator.push(
-                                context,
-                                adaptivePageRoute(
-                                  context,
-                                  builder: (_) =>
-                                      EditTickerPage(symbol: symbol),
-                                ),
-                              ),
-                              icon: Icons.add_rounded,
-                            ),
-                        ],
-                        copyText: symbol,
-                        copyLabel: context.l10n.text('Copy symbol'),
-                        child: FavoriteChartCard(
-                          symbol: symbol,
-                          displayName: _favoriteNames[symbol] ?? symbol,
-                          periodStart: _requiredCandleStart(),
-                          periodDays: days,
-                          visibleRange: _customChartRange,
-                          intraday: _usesIntraday &&
-                              _selectedFavorites.contains(symbol) &&
-                              (days != 5 ||
-                                  _favoriteIntraday.containsKey(symbol)),
-                          intradaySeries: _favoriteIntraday[symbol],
-                          isActive: widget.isActive,
-                          selected: _selectedFavorites.contains(symbol),
-                          focused: _isViFocusedFavorite(symbol),
-                          selectionColor: _favoriteColor(symbol),
-                          onTap: () => _selectFavorite(symbol),
-                          onLongPress: () => _showFavoriteActions(symbol),
+      child: SizedBox(
+        height: ChartValueChip.height,
+        child: Align(
+          alignment: desktop ? Alignment.center : Alignment.centerLeft,
+          child: ListView.separated(
+            shrinkWrap: desktop,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: desktop ? 16 : 0),
+            itemCount: count,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (context, index) {
+              if (index < leading) return _buildCombinedChip();
+              final symbol = _favoriteStocks[index - leading];
+              return DesktopContextMenu(
+                actions: [
+                  DesktopMenuAction(
+                    context.l10n.text('Rename'),
+                    () => runDetachedTask(
+                      _renameFavorite(symbol),
+                      'Failed to rename favorite',
+                    ),
+                    icon: Icons.edit_rounded,
+                  ),
+                  DesktopMenuAction(
+                    context.l10n.text('Open chart'),
+                    () => _selectSymbol(symbol),
+                    icon: Icons.show_chart_rounded,
+                  ),
+                  DesktopMenuAction(
+                    context.l10n.text('Remove favorite'),
+                    () => _toggleFavorite(symbol),
+                    icon: Icons.star_border_rounded,
+                  ),
+                  if (!context.read<AccountManager>().ibkrConfigFor().enabled)
+                    DesktopMenuAction(
+                      context.l10n.text('Add trade'),
+                      () => Navigator.push(
+                        context,
+                        adaptivePageRoute(
+                          context,
+                          builder: (_) => EditTickerPage(symbol: symbol),
                         ),
                       ),
-                    );
-                  },
+                      icon: Icons.add_rounded,
+                    ),
+                ],
+                copyText: symbol,
+                copyLabel: context.l10n.text('Copy symbol'),
+                child: FavoriteChartCard(
+                  symbol: symbol,
+                  displayName: _favoriteNames[symbol] ?? symbol,
+                  periodStart: _requiredCandleStart(),
+                  periodDays: days,
+                  visibleRange: _customChartRange,
+                  intraday: _usesIntraday &&
+                      _selectedFavorites.contains(symbol) &&
+                      (days != 5 || _favoriteIntraday.containsKey(symbol)),
+                  intradaySeries: _favoriteIntraday[symbol],
+                  isActive: widget.isActive,
+                  selected: _selectedFavorites.contains(symbol),
+                  focused: _isViFocusedFavorite(symbol),
+                  selectionColor: _favoriteColor(symbol),
+                  onTap: () => _selectFavorite(symbol),
+                  onLongPress: () => _showFavoriteActions(symbol),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }

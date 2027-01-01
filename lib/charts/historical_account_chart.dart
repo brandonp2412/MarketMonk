@@ -16,10 +16,6 @@ extension _HistoricalAccountChart on ChartsPageState {
       HistoricalValuationBook.loaded
           ?.accountFor(manager.profileIdForAccount(name));
 
-  bool _closedChartOverlaps(HistoricalAccountValuations account) =>
-      !_usesIntraday &&
-      account.overlaps(_valuationStart, _customChartRange?.$2);
-
   String get _valuationCurrency => currency.currencyName ?? 'USD';
   double get _valuationSpot => allRatesFromUsd[_valuationCurrency]!;
   DateTime get _valuationStart {
@@ -191,14 +187,13 @@ extension _HistoricalAccountChart on ChartsPageState {
 
   List<HistoricalReturn> _valuationTimeline(
     List<HistoricalValuation> points, {
-    bool lifetime = false,
     bool grossCapital = true,
   }) {
     if (points.isEmpty) return [];
     return historicalReturns(
       points,
       _valuationCurrency,
-      start: lifetime ? null : _valuationStart,
+      start: _valuationStart,
       end: _customChartRange?.$2,
       grossCapital: grossCapital,
     );
@@ -206,14 +201,13 @@ extension _HistoricalAccountChart on ChartsPageState {
 
   PortfolioPeriodPerformance? _valuationPerformance(
     List<HistoricalValuation> points, {
-    bool lifetime = false,
     bool grossCapital = true,
   }) =>
       historicalPerformance(
         points,
         _valuationCurrency,
         _valuationSpot,
-        start: lifetime ? null : _valuationStart,
+        start: _valuationStart,
         end: _customChartRange?.$2,
         grossCapital: grossCapital,
       );

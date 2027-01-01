@@ -84,11 +84,6 @@ class HistoricalAccountValuations {
         ? points
         : points.takeWhile((point) => !point.date.isAfter(end)).toList();
   }
-
-  bool overlaps(DateTime start, DateTime? end) =>
-      points.isNotEmpty &&
-      (effectiveExitDate == null || !effectiveExitDate!.isBefore(start)) &&
-      (end == null || !points.first.date.isAfter(end));
 }
 
 class HistoricalValuationBook {

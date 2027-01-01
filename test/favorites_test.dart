@@ -31,7 +31,9 @@ Future<void> _pumpApp(
 }
 
 void main() {
-  testWidgets('mobile favorites align with the period chips', (tester) async {
+  testWidgets('mobile chart chips line up under the period chips', (
+    tester,
+  ) async {
     await seedTestSqlite({
       'favoriteStocks': ['AAPL', 'MSFT'],
     });
@@ -47,11 +49,15 @@ void main() {
 
     await _pumpApp(tester, testAccountManager());
 
-    final periodLeft =
-        tester.getTopLeft(find.byKey(const Key('chart-period-1d'))).dx;
-    final favoriteLeft =
-        tester.getTopLeft(find.byType(FavoriteChartCard).first).dx;
-    expect(favoriteLeft, periodLeft);
+    final period = tester.getRect(find.byKey(const Key('chart-period-1d')));
+    final combined = tester.getRect(
+      find.byKey(const Key('chart-account-selector-combined')),
+    );
+    final favorite = tester.getRect(find.byType(FavoriteChartCard).first);
+    expect(combined.left, period.left);
+    expect(combined.top - period.bottom, 8);
+    expect(favorite.left - combined.right, 6);
+    expect(favorite.top, combined.top);
   });
 
   testWidgets('desktop vi navigation focuses favorites then portfolios', (

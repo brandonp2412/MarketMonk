@@ -8,6 +8,7 @@ import 'package:market_monk/database.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:market_monk/charts/chart_widgets.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/bottom_nav.dart';
 import 'package:market_monk/background_network_coordinator.dart';
@@ -28,7 +29,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-      'renaming historical profile preserves chart lines and combined returns',
+      'closed portfolios stay off the chart but still count in Combined',
       (tester) async {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day - 50);
@@ -95,31 +96,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Closed portfolios'));
-      await tester.pumpAndSettle();
     }
 
     final combined = find.byKey(const Key('chart-account-selector-combined'));
     void check(String name) {
-      final row = find.byKey(Key('chart-account-selector-$name'));
-      expect(
-        find.descendant(of: row, matching: find.text('+50.00%')),
-        findsOneWidget,
-      );
+      expect(find.byKey(Key('chart-account-selector-$name')), findsNothing);
+      expect(find.text('Closed portfolios'), findsNothing);
       expect(
         find.descendant(of: combined, matching: find.text('+32.50%')),
         findsOneWidget,
       );
       final chart =
           tester.widget<MarketLineChart>(find.byType(MarketLineChart));
-      final closedLine = chart.series.singleWhere((s) => s.name == name);
-      final activeLine = chart.series.singleWhere((s) => s.name == 'Default');
-      expect(closedLine.points.last.x, lessThan(activeLine.points.last.x));
-      expect(closedLine.points.last.y, closeTo(50, 0.001));
-      expect(
-        find.descendant(of: row, matching: find.text('Realised P/L')),
-        findsOneWidget,
-      );
+      expect(chart.series.map((s) => s.name), ['Default']);
     }
 
     await mountChart();
@@ -149,17 +138,6 @@ void main() {
           .map((p) => p.y)
           .toList(),
       before,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-    final settings = await SqliteSettings.getInstance();
-    await settings.setInt('chartPeriodMonths', 1);
-    await mountChart();
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
-    expect(chart.series.map((s) => s.name), ['Default']);
-    final row = find.byKey(const Key('chart-account-selector-Archived'));
-    expect(
-      find.descendant(of: row, matching: find.text('+50.00%')),
-      findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -238,8 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     final combined = find.byKey(const Key('chart-account-selector-combined'));
     expect(
-      find.descendant(of: combined, matching: find.text('—')),
-      findsNWidgets(2),
+      find.descendant(of: combined, matching: find.textContaining('%')),
+      findsNothing,
     );
     await tester.tap(combined);
     await tester.pumpAndSettle();
@@ -363,13 +341,6 @@ void main() {
       expect(
         find.descendant(
           of: combined,
-          matching: find.text('+\$5,488.12'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: combined,
           matching: find.text('+1.66%'),
         ),
         findsOneWidget,
@@ -485,15 +456,20 @@ void main() {
         .map((s) => s.name)
         .toList();
     expect(before, ['Default', 'Second']);
-    final combinedRow = tester.widget<ListTile>(
-      find.byKey(const Key('chart-account-selector-combined')),
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-combined')),
+        matching: find.byType(ChartValueChip),
+      ),
+      findsOneWidget,
     );
-    final accountRow = tester.widget<ListTile>(
-      find.byKey(const Key('chart-account-selector-Default')),
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('portfolio-summary-content')),
+        matching: find.text('Combined'),
+      ),
+      findsNothing,
     );
-    expect(combinedRow.dense, accountRow.dense);
-    expect(combinedRow.leading.runtimeType, accountRow.leading.runtimeType);
-    expect(combinedRow.trailing.runtimeType, accountRow.trailing.runtimeType);
     final combinedTexts = find.descendant(
       of: find.byKey(const Key('chart-account-selector-combined')),
       matching: find.byType(Text),
@@ -503,7 +479,7 @@ void main() {
         .map((widget) => widget.data)
         .toList();
     final labelsBeforeToggle = combinedLabels();
-    expect(labelsBeforeToggle, hasLength(4));
+    expect(labelsBeforeToggle, hasLength(3));
     expect(labelsBeforeToggle[1], isNot('—'));
     expect(labelsBeforeToggle[2], isNot('—'));
     final individualPointer = find.ancestor(
@@ -617,15 +593,20 @@ void main() {
         .map((s) => s.name)
         .toList();
     expect(before, ['Default', 'Second']);
-    final combinedRow = tester.widget<ListTile>(
-      find.byKey(const Key('chart-account-selector-combined')),
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-combined')),
+        matching: find.byType(ChartValueChip),
+      ),
+      findsOneWidget,
     );
-    final accountRow = tester.widget<ListTile>(
-      find.byKey(const Key('chart-account-selector-Default')),
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('portfolio-summary-content')),
+        matching: find.text('Combined'),
+      ),
+      findsNothing,
     );
-    expect(combinedRow.dense, accountRow.dense);
-    expect(combinedRow.leading.runtimeType, accountRow.leading.runtimeType);
-    expect(combinedRow.trailing.runtimeType, accountRow.trailing.runtimeType);
     final individualPointer = find.ancestor(
       of: find.byKey(const Key('chart-account-selector-Default')),
       matching: find.byType(IgnorePointer),
@@ -744,11 +725,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Combined history unavailable'), findsOneWidget);
     expect(find.text('All portfolios are hidden'), findsNothing);
-    final combinedRow = tester.widget<ListTile>(
-      find.byKey(const Key('chart-account-selector-combined')),
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chart-account-selector-combined')),
+        matching: find.textContaining('%'),
+      ),
+      findsNothing,
     );
-    expect((combinedRow.subtitle! as Text).data, '—');
-    expect(combinedRow.trailing, isA<ConstrainedBox>());
     expect(accounts.activeAccount, 'Default');
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -918,6 +901,7 @@ void main() {
     await accounts.init();
     await accounts.addAccount('IBKR Bot');
     await accounts.addAccount('Crypto');
+    await accounts.addAccount('Savings');
     await accounts.addAccount('Retirement');
     await tester.pumpWidget(
       MultiProvider(
@@ -940,14 +924,14 @@ void main() {
     final lastRow = find.byKey(const Key('chart-account-selector-Retirement'));
     final dock = find.byType(BottomNav);
     expect(scroll, findsOneWidget);
-    expect(spacer, findsOneWidget);
-    expect(tester.getSize(spacer).height, bottomNavScrollClearance);
     final scrollable = tester.state<ScrollableState>(
       find.descendant(of: scroll, matching: find.byType(Scrollable)).first,
     );
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
-    await tester.drag(scroll, const Offset(0, -700));
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
     await tester.pumpAndSettle();
+    expect(spacer, findsOneWidget);
+    expect(tester.getSize(spacer).height, bottomNavScrollClearance);
     expect(scrollable.position.pixels, greaterThan(0));
     expect(
       tester.getBottomLeft(lastRow).dy,

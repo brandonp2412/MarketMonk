@@ -17,12 +17,6 @@ void main() {
     expect(account.effectiveExitDate, DateTime(2024, 1, 3));
     expect(account.lifetimePoints, points.take(3).toList());
     expect(account.points, same(points));
-    expect(account.overlaps(DateTime(2024, 1, 3), null), isTrue);
-    expect(account.overlaps(DateTime(2024, 1, 4), null), isFalse);
-    expect(
-      account.overlaps(DateTime(2023, 12, 1), DateTime(2023, 12, 31)),
-      isFalse,
-    );
     expect(
       historicalPerformance(account.lifetimePoints, 'NZD', 1)!.percent,
       50,
@@ -30,7 +24,6 @@ void main() {
     final live = HistoricalAccountValuations(false, points);
     expect(live.effectiveExitDate, isNull);
     expect(live.lifetimePoints, same(points));
-    expect(live.overlaps(DateTime(2024, 1, 4), null), isTrue);
   });
 
   test('explicit closure takes priority over inferred settlement', () {

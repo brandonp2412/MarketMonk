@@ -111,12 +111,140 @@ class ChartActionChip extends StatelessWidget {
   }
 }
 
+/// A compact bordered chip that sizes itself to its label and values.
+class ChartValueChip extends StatelessWidget {
+  static const double valueHeight = 25;
+  static const double height = 56;
+
+  final String label;
+  final Widget values;
+  final bool selected;
+  final bool focused;
+  final Color selectionColor;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  const ChartValueChip({
+    super.key,
+    required this.label,
+    required this.values,
+    required this.selected,
+    this.focused = false,
+    required this.selectionColor,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 160),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: selected ? selectionColor.withValues(alpha: 0.10) : null,
+          border: Border.all(
+            color: switch (true) {
+              _ when focused => colorScheme.primary,
+              _ => selected
+                  ? selectionColor
+                  : colorScheme.outline.withValues(alpha: 0.3)
+            },
+            width: focused || selected ? 2 : 1,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (selected) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 12,
+                          color: selectionColor,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  values,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The value and period change lines shown inside a [ChartValueChip].
+class ChartChipValues extends StatelessWidget {
+  final String value;
+  final double? percent;
+
+  const ChartChipValues({super.key, required this.value, this.percent});
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = percent;
+    final changeColor = switch (true) {
+      _ when pct == null || pct.abs() < 0.005 =>
+        Theme.of(context).colorScheme.onSurfaceVariant,
+      _ => pct > 0 ? financialGainColor(context) : financialLossColor(context)
+    };
+    return SizedBox(
+      height: ChartValueChip.valueHeight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(value, style: const TextStyle(fontSize: 11, height: 1)),
+          const SizedBox(height: 4),
+          if (pct != null)
+            Text(
+              '${pct > 0 ? '+' : ''}${pct.abs() < 0.005 ? '0.00' : pct.toStringAsFixed(2)}%',
+              style: TextStyle(fontSize: 10, height: 1, color: changeColor),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A small card showing a favorited symbol's latest price and selected period change,
 /// used in the favorites row on the portfolio landing view.
 class FavoriteChartCard extends StatelessWidget {
-  // Price (11) + gap (8) + percent change (10), so the empty state
-  // matches the filled state and the card height never shifts.
-  static const double _valueHeight = 29;
+  static const double _valueHeight = ChartValueChip.valueHeight;
 
   final String symbol;
   final String displayName;
@@ -151,7 +279,6 @@ class FavoriteChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final stream = switch (true) {
       _ when isActive && !intraday => (marketDataDatabase.candles.select()
             ..where(
@@ -175,134 +302,61 @@ class FavoriteChartCard extends StatelessWidget {
       button: true,
       selected: selected,
       focused: focused,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        width: 108,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: selected ? selectionColor.withValues(alpha: 0.10) : null,
-          border: Border.all(
-            color: switch (true) {
-              _ when focused => colorScheme.primary,
-              _ => selected
-                  ? selectionColor
-                  : colorScheme.outline.withValues(alpha: 0.3)
-            },
-            width: focused || selected ? 2 : 1,
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      if (selected)
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 14,
-                          color: selectionColor,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  StreamBuilder<List<StoredCandle>>(
-                    stream: intraday
-                        ? Stream.value([
-                            for (final bar
-                                in intradaySeries?.candles.reversed ??
-                                    <IbkrHistoricalCandle>[])
-                              StoredCandle(
-                                symbol: canonicalMarketSymbol(symbol),
-                                date: bar.date.toLocal(),
-                                open: bar.open,
-                                high: bar.high,
-                                low: bar.low,
-                                close: bar.close,
-                                adjClose: bar.close,
-                                volume: bar.volume,
-                              ),
-                          ])
-                        : stream,
-                    builder: (context, snapshot) {
-                      final candles = snapshot.data;
-                      if (candles == null || candles.isEmpty) {
-                        return const SizedBox(height: _valueHeight, width: 14);
-                      }
-                      final range = visibleRange;
-                      final visibleCandles = range == null
-                          ? candles
-                          : candles
-                              .where(
-                                (candle) =>
-                                    !candle.date.isBefore(range.$1) &&
-                                    !candle.date.isAfter(range.$2),
-                              )
-                              .toList();
-                      if (visibleCandles.isEmpty) {
-                        return const SizedBox(height: _valueHeight, width: 14);
-                      }
-                      final price = visibleCandles.first.close /
-                          candleCentDivisor(visibleCandles.first);
-                      final pct = visibleCandles.length > 1
-                          ? safePercentChange(
-                              visibleCandles.last.close,
-                              visibleCandles.first.close,
-                            )
-                          : null;
-                      final changeColor = (pct ?? 0) >= 0
-                          ? financialGainColor(context)
-                          : financialLossColor(context);
-                      return SizedBox(
-                        height: _valueHeight,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              fmtNativeCurrency(price, symbolCurrency(symbol)),
-                              style: const TextStyle(fontSize: 11, height: 1),
-                            ),
-                            const SizedBox(height: 8),
-                            if (pct != null)
-                              Text(
-                                '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  height: 1,
-                                  color: changeColor,
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
+      child: ChartValueChip(
+        label: displayName,
+        selected: selected,
+        focused: focused,
+        selectionColor: selectionColor,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        values: StreamBuilder<List<StoredCandle>>(
+          stream: intraday
+              ? Stream.value([
+                  for (final bar in intradaySeries?.candles.reversed ??
+                      <IbkrHistoricalCandle>[])
+                    StoredCandle(
+                      symbol: canonicalMarketSymbol(symbol),
+                      date: bar.date.toLocal(),
+                      open: bar.open,
+                      high: bar.high,
+                      low: bar.low,
+                      close: bar.close,
+                      adjClose: bar.close,
+                      volume: bar.volume,
+                    ),
+                ])
+              : stream,
+          builder: (context, snapshot) {
+            final candles = snapshot.data;
+            if (candles == null || candles.isEmpty) {
+              return const SizedBox(height: _valueHeight, width: 14);
+            }
+            final range = visibleRange;
+            final visibleCandles = range == null
+                ? candles
+                : candles
+                    .where(
+                      (candle) =>
+                          !candle.date.isBefore(range.$1) &&
+                          !candle.date.isAfter(range.$2),
+                    )
+                    .toList();
+            if (visibleCandles.isEmpty) {
+              return const SizedBox(height: _valueHeight, width: 14);
+            }
+            final price = visibleCandles.first.close /
+                candleCentDivisor(visibleCandles.first);
+            final pct = visibleCandles.length > 1
+                ? safePercentChange(
+                    visibleCandles.last.close,
+                    visibleCandles.first.close,
+                  )
+                : null;
+            return ChartChipValues(
+              value: fmtNativeCurrency(price, symbolCurrency(symbol)),
+              percent: pct,
+            );
+          },
         ),
       ),
     );

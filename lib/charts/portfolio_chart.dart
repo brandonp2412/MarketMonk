@@ -468,15 +468,10 @@ extension _ChartPortfolioView on ChartsPageState {
     final bookPoints = <String, List<HistoricalValuation>>{};
     for (final account in accounts) {
       final lifecycle = _historicalAccount(accountManager, account);
-      final closed = lifecycle?.closed == true;
-      if (closed && (book == null || !_closedChartOverlaps(lifecycle!)))
-        continue;
-      final recorded = switch (true) {
-        _ when book != null && !_usesIntraday => (closed
-            ? lifecycle!.lifetimePoints
-            : _valuationAccountPoints(accountManager, account)),
-        _ => const <HistoricalValuation>[]
-      };
+      if (lifecycle?.closed == true) continue;
+      final recorded = book != null && !_usesIntraday
+          ? _valuationAccountPoints(accountManager, account)
+          : const <HistoricalValuation>[];
       if (recorded.isNotEmpty) bookPoints[account] = recorded;
       final series = recorded.isNotEmpty
           ? _valuationChartPoints(recorded)
@@ -637,13 +632,8 @@ extension _ChartPortfolioView on ChartsPageState {
     };
 
     final singleLine = visibleSeries.length == 1;
-    final scaleForComparison = !valuesOnly &&
-        (!singleLine ||
-            _selectedFavorites.isNotEmpty ||
-            visibleSeries.keys.any(
-              (name) =>
-                  _historicalAccount(accountManager, name)?.closed == true,
-            ));
+    final scaleForComparison =
+        !valuesOnly && (!singleLine || _selectedFavorites.isNotEmpty);
     final chartSeries = <MarketLineChartSeries>[];
     final chartCandles = <MarketCandlePoint>[];
     final candleTooltipRowsByIndex = <int, List<String>>{};
@@ -682,8 +672,6 @@ extension _ChartPortfolioView on ChartsPageState {
         _ => {
             for (final p in _valuationTimeline(
               recorded,
-              lifetime:
-                  _historicalAccount(accountManager, entry.key)?.closed == true,
               grossCapital: !accountManager.ibkrConfigFor(entry.key).enabled,
             ))
               p.date: p.basis > 0 ? p.gain / p.basis * 100 : 0.0,
@@ -1002,100 +990,30 @@ extension _ChartPortfolioView on ChartsPageState {
     return PortfolioPeriodPerformance(gain, basis);
   }
 
-  Widget _buildCombinedSelector() => Builder(
-        builder: (context) {
-          final manager = context.read<AccountManager>();
-          final currentValue = _combinedCurrentValueUsd(manager);
-          final performance = _combinedSummaryPerformance(manager);
-          final theme = Theme.of(context);
-          final hasHistory = performance != null;
-          final percent = performance?.percent ?? 0.0;
-          final gain = performance?.gain ?? 0.0;
-          final neutralColor = theme.colorScheme.onSurfaceVariant;
-          final returnColor = switch (true) {
-            _ when !hasHistory || !percent.isFinite || percent.abs() < 0.005 =>
-              neutralColor,
-            _ => percent > 0
-                ? financialGainColor(context)
-                : financialLossColor(context)
-          };
-          final changeColor = switch (true) {
-            _ when !hasHistory || !gain.isFinite || gain.abs() < 0.005 =>
-              neutralColor,
-            _ => gain > 0
-                ? financialGainColor(context)
-                : financialLossColor(context)
-          };
-          final totalValue = currentValue;
-
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              dense: true,
-              key: const Key('chart-account-selector-combined'),
-              selected: _showCombined,
-              selectedColor: theme.colorScheme.primary,
-              onTap: () => _updateState(() {
-                _accountingValueAccount = null;
-                _showCombined = !_showCombined;
-              }),
-              leading: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: _showCombined
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.surfaceContainerHighest,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              title: const Text('Combined'),
-              subtitle: Text(
-                switch (true) {
-                  _ when hasHistory =>
-                    '${percent > 0 ? '+' : ''}${percent.abs() < 0.005 ? '0.00' : percent.toStringAsFixed(2)}%',
-                  _ => '—'
-                },
-                maxLines: 1,
-                style:
-                    theme.textTheme.titleMedium!.copyWith(color: returnColor),
-              ),
-              trailing: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      totalValue == null ? '—' : fmtCurrency(totalValue),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.titleMedium!.copyWith(height: 1.1),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      switch (true) {
-                        _ when hasHistory =>
-                          '${gain >= 0 ? '+' : ''}${fmtCurrency(gain)}',
-                        _ => '—'
-                      },
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: changeColor,
-                        fontSize: 13,
-                        height: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      );
+  Widget _buildCombinedChip() {
+    final manager = context.read<AccountManager>();
+    final currentValue = _combinedCurrentValueUsd(manager);
+    final performance = _combinedSummaryPerformance(manager);
+    final percent = performance?.percent;
+    return Semantics(
+      key: const Key('chart-account-selector-combined'),
+      button: true,
+      selected: _showCombined,
+      child: ChartValueChip(
+        label: 'Combined',
+        selected: _showCombined,
+        selectionColor: Theme.of(context).colorScheme.primary,
+        onTap: () => _updateState(() {
+          _accountingValueAccount = null;
+          _showCombined = !_showCombined;
+        }),
+        values: ChartChipValues(
+          value: currentValue == null ? '—' : fmtCurrency(currentValue),
+          percent: percent != null && percent.isFinite ? percent : null,
+        ),
+      ),
+    );
+  }
 
   Widget _buildPortfolioSummary(
     BuildContext context,
@@ -1104,35 +1022,18 @@ extension _ChartPortfolioView on ChartsPageState {
     final manager = context.read<AccountManager>();
     final accounts = manager.accounts;
     if (accounts.isEmpty) return const SizedBox.shrink();
-    final visible = accounts.where((name) => !manager.isAccountHidden(name));
-    final closed = visible
-        .where((name) => _historicalAccount(manager, name)?.closed == true)
-        .toList();
-    Widget rowFor(String name) => _buildAccountSummaryRow(
-          context,
-          accounts,
-          name,
-          _portfolioSeriesByAccount[name] ?? const [],
-          accountColors,
-        );
-
     final rows = Column(
       children: [
-        _buildCombinedSelector(),
-        for (final name in visible)
-          if (!closed.contains(name)) rowFor(name),
-        if (closed.isNotEmpty)
-          ExpansionTile(
-            key: const PageStorageKey('closed-portfolio-summary'),
-            title: const Text('Closed portfolios'),
-            subtitle: Text('${closed.length} portfolios'),
-            initiallyExpanded: false,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-            childrenPadding: EdgeInsets.zero,
-            children: [for (final name in closed) rowFor(name)],
-          ),
+        for (final name in accounts)
+          if (!manager.isAccountHidden(name) &&
+              _historicalAccount(manager, name)?.closed != true)
+            _buildAccountSummaryRow(
+              context,
+              accounts,
+              name,
+              _portfolioSeriesByAccount[name] ?? const [],
+              accountColors,
+            ),
       ],
     );
     return Padding(
@@ -1162,27 +1063,15 @@ extension _ChartPortfolioView on ChartsPageState {
     final idx = accounts.indexOf(accountName);
     final dotColor = accountColors[idx.clamp(0, accountColors.length - 1)];
     final accountManager = context.read<AccountManager>();
-    final lifecycle = _historicalAccount(accountManager, accountName);
-    final closed = lifecycle?.closed == true;
-    final exit = lifecycle?.effectiveExitDate;
-    final outsidePeriod = closed && !_closedChartOverlaps(lifecycle!);
-    final recorded = closed && _valuationBook != null
-        ? lifecycle!.lifetimePoints
-        : _valuationAccountPoints(accountManager, accountName);
+    final recorded = _valuationAccountPoints(accountManager, accountName);
     final holdingsOnly = recorded.isEmpty &&
         InvestmentAccounting.combinedAccountingIncomplete &&
         !accountManager.ibkrConfigFor(accountName).enabled;
     final performance = switch (true) {
-      _ when recorded.isNotEmpty => (closed
-          ? historicalPerformance(
-              recorded,
-              _valuationCurrency,
-              _valuationSpot,
-            )
-          : _valuationPerformance(
-              recorded,
-              grossCapital: !accountManager.ibkrConfigFor(accountName).enabled,
-            )),
+      _ when recorded.isNotEmpty => _valuationPerformance(
+          recorded,
+          grossCapital: !accountManager.ibkrConfigFor(accountName).enabled,
+        ),
       _ => holdingsOnly ? null : _accountSummaryPerformance(accountName, series)
     };
     final hasHistory = performance != null;
@@ -1202,16 +1091,13 @@ extension _ChartPortfolioView on ChartsPageState {
       _ =>
         change > 0 ? financialGainColor(context) : financialLossColor(context)
     };
-    final isHidden = outsidePeriod ||
-        (holdingsOnly
-            ? _accountingValueAccount != accountName
-            : _hiddenAccounts.contains(accountName) ||
-                _accountingValueAccount != null);
+    final isHidden = holdingsOnly
+        ? _accountingValueAccount != accountName
+        : _hiddenAccounts.contains(accountName) ||
+            _accountingValueAccount != null;
     final summaryValue = switch (true) {
-      _ when recorded.isNotEmpty => (closed
-              ? historicalCashOut(recorded, _valuationCurrency)
-              : recorded.last.value(_valuationCurrency)) /
-          _valuationSpot,
+      _ when recorded.isNotEmpty =>
+        recorded.last.value(_valuationCurrency) / _valuationSpot,
       _ => _accountSummaryValueUsd(accountManager, accountName, series)
     };
     final theme = Theme.of(context);
@@ -1255,12 +1141,8 @@ extension _ChartPortfolioView on ChartsPageState {
 
     final valueText = Text(
       switch (true) {
-        _ when closed && hasHistory =>
-          (change >= 0 ? '+' : '') + fmtCurrency(change),
-        _ => switch (true) {
-            _ when historical != null => (sourceAmount ?? 'Closed'),
-            _ => summaryValue == null ? '—' : fmtCurrency(summaryValue)
-          }
+        _ when historical != null => (sourceAmount ?? 'Closed'),
+        _ => summaryValue == null ? '—' : fmtCurrency(summaryValue)
       },
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -1269,7 +1151,6 @@ extension _ChartPortfolioView on ChartsPageState {
     );
     final changeText = Text(
       switch (true) {
-        _ when closed && hasHistory => 'Realised P/L',
         _ when historical != null && sourceAmount != null =>
           historical.realized ? 'Realised stock P/L' : 'Sale proceeds',
         _ when historical != null => 'Historical account',
@@ -1285,12 +1166,10 @@ extension _ChartPortfolioView on ChartsPageState {
         Semantics(
           enabled: !_showCombined,
           child: IgnorePointer(
-            ignoring: _showCombined || outsidePeriod,
+            ignoring: _showCombined,
             child: AnimatedOpacity(
               opacity:
-                  _showCombined || (isHidden && !holdingsOnly && !outsidePeriod)
-                      ? 0.35
-                      : 1.0,
+                  _showCombined || (isHidden && !holdingsOnly) ? 0.35 : 1.0,
               duration: const Duration(milliseconds: 200),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1379,20 +1258,7 @@ extension _ChartPortfolioView on ChartsPageState {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    subtitle: closed && exit != null
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              returnLabel(),
-                              Text(
-                                'Exited ${DateFormat(context.read<SettingsState>().dateFormat).format(exit)}',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
-                          )
-                        : returnLabel(),
-                    isThreeLine: closed && exit != null,
+                    subtitle: returnLabel(),
                     trailing: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth: historical != null ? 145 : 110,
