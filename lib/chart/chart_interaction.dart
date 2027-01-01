@@ -40,8 +40,7 @@ class _MarketLineChartInteractionState
   int? _dragPointer;
   int? _tapRangeStart;
   int? _rangePointer;
-  bool _scrubFrameScheduled = false;
-  int? _pendingScrubIndex;
+  bool _scrubbing = false;
 
   (int, int)? get _range => widget.range ?? _zoom;
 
@@ -117,30 +116,41 @@ class _MarketLineChartInteractionState
     _activeIndex.value = ChartHitTest.nearestIndexAtX(scene, position.dx);
   }
 
+  /// Moves the tooltip to the finger at once, like FitBook's charts.
   void _activateScrub(Offset position, ChartScene scene) {
     final index = ChartHitTest.nearestIndexAtX(scene, position.dx);
     if (index == null) {
       _clear();
       return;
     }
-    if (ChartHitTest.marksAtIndex(scene, index).length <= 1) {
-      _pendingScrubIndex = null;
-      _activeIndex.value = index;
-      return;
+    _activeIndex.value = index;
+  }
+
+  /// A sideways touch drag, or a long press, on the chart scrubs the
+  /// tooltip. Touch resampling is paused meanwhile so the tooltip reads the
+  /// finger as it is now rather than two frames back; scrolling keeps
+  /// resampling.
+  void _startScrub(Offset position, ChartScene scene) {
+    if (!_scrubbing) {
+      _scrubbing = true;
+      pauseTouchResampling();
     }
-    _pendingScrubIndex = index;
-    if (_scrubFrameScheduled) return;
-    _scrubFrameScheduled = true;
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _scrubFrameScheduled = false;
-      final pending = _pendingScrubIndex;
-      _pendingScrubIndex = null;
-      if (mounted && pending != null) _activeIndex.value = pending;
-    });
+    _activateScrub(position, scene);
+  }
+
+  void _endScrub({bool clear = true}) {
+    if (!_scrubbing) return;
+    _scrubbing = false;
+    // Resume after the lifted finger has been removed. Resuming during the
+    // lift hands the removal to the resampler, which replays it as a hover
+    // and brings the tooltip back.
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => resumeTouchResampling())
+      ..ensureVisualUpdate();
+    if (clear && !widget.stickyTooltip) _clear();
   }
 
   void _clear() {
-    _pendingScrubIndex = null;
     _activeIndex.value = null;
   }
 
@@ -182,8 +192,11 @@ class _MarketLineChartInteractionState
 
   @override
   void dispose() {
+    if (_scrubbing) {
+      _scrubbing = false;
+      resumeTouchResampling();
+    }
     _keyboardFocus.dispose();
-    _pendingScrubIndex = null;
     _ownedSelection.dispose();
     super.dispose();
   }
@@ -282,7 +295,10 @@ class _MarketLineChartInteractionState
                 return KeyEventResult.handled;
               },
               child: MouseRegion(
-                onHover: (event) => _activate(event.localPosition, scene),
+                onHover: (event) {
+                  if (event.kind == PointerDeviceKind.touch) return;
+                  _activate(event.localPosition, scene);
+                },
                 onExit: (_) {
                   if (_dragPointer == null) _clear();
                 },
@@ -388,90 +404,108 @@ class _MarketLineChartInteractionState
                       );
                     },
                     onLongPressStart: (details) =>
-                        _activate(details.localPosition, scene),
+                        _startScrub(details.localPosition, scene),
                     onLongPressMoveUpdate: (details) =>
                         _activateScrub(details.localPosition, scene),
-                    onLongPressEnd: (_) {
-                      if (_dragPointer == null && !widget.stickyTooltip)
-                        _clear();
-                    },
+                    onLongPressEnd: (_) =>
+                        _endScrub(clear: _dragPointer == null),
                     onLongPressCancel: () {
-                      if (_dragPointer == null && !widget.stickyTooltip)
+                      if (_scrubbing) {
+                        _endScrub(clear: _dragPointer == null);
+                      } else if (_dragPointer == null &&
+                          !widget.stickyTooltip) {
                         _clear();
+                      }
                     },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        DrafterTheme(
-                          colors: theme,
-                          child: ChartCanvas(
-                            renderer: renderer,
-                            animate: false,
-                          ),
-                        ),
-                        if (rangeLeft != null &&
-                            rangeRight != null &&
-                            bounds != null)
-                          Positioned(
-                            left: rangeLeft,
-                            top: bounds.top,
-                            width: rangeRight - rangeLeft,
-                            height: bounds.height,
-                            child: IgnorePointer(
-                              child: ColoredBox(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.2),
-                              ),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      supportedDevices: const {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.stylus,
+                        PointerDeviceKind.invertedStylus,
+                      },
+                      onHorizontalDragStart: (details) =>
+                          _startScrub(details.localPosition, scene),
+                      onHorizontalDragUpdate: (details) =>
+                          _activateScrub(details.localPosition, scene),
+                      onHorizontalDragEnd: (_) => _endScrub(),
+                      onHorizontalDragCancel: () => _endScrub(),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          DrafterTheme(
+                            colors: theme,
+                            child: ChartCanvas(
+                              renderer: renderer,
+                              animate: false,
                             ),
                           ),
-                        if (startDot != null && widget.pickRange) ...[
-                          Positioned(
-                            left: startDot.dx - 1,
-                            top: bounds?.top ?? 0,
-                            width: 2,
-                            height: bounds?.height ?? size.height,
-                            child: IgnorePointer(
-                              child: ColoredBox(
-                                color: Theme.of(context).colorScheme.primary,
+                          if (rangeLeft != null &&
+                              rangeRight != null &&
+                              bounds != null)
+                            Positioned(
+                              left: rangeLeft,
+                              top: bounds.top,
+                              width: rangeRight - rangeLeft,
+                              height: bounds.height,
+                              child: IgnorePointer(
+                                child: ColoredBox(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.2),
+                                ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: startDot.dx - 7,
-                            top: startDot.dy - 7,
-                            width: 14,
-                            height: 14,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                key: const Key('chart-range-start-dot'),
-                                decoration: BoxDecoration(
+                          if (startDot != null && widget.pickRange) ...[
+                            Positioned(
+                              left: startDot.dx - 1,
+                              top: bounds?.top ?? 0,
+                              width: 2,
+                              height: bounds?.height ?? size.height,
+                              child: IgnorePointer(
+                                child: ColoredBox(
                                   color: Theme.of(context).colorScheme.primary,
-                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: startDot.dx - 7,
+                              top: startDot.dy - 7,
+                              width: 14,
+                              height: 14,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  key: const Key('chart-range-start-dot'),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: _MarketLineTooltipPainter(
+                                    activeIndex: _activeIndex,
+                                    scene: scene,
+                                    theme: theme,
+                                    colors: Theme.of(context).colorScheme,
+                                    rowLabel: widget.rowLabel,
+                                    candleTooltipTitle:
+                                        widget.candleTooltipTitle,
+                                    candleTooltipRows: widget.candleTooltipRows,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ],
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: RepaintBoundary(
-                              child: CustomPaint(
-                                painter: _MarketLineTooltipPainter(
-                                  activeIndex: _activeIndex,
-                                  scene: scene,
-                                  theme: theme,
-                                  colors: Theme.of(context).colorScheme,
-                                  rowLabel: widget.rowLabel,
-                                  candleTooltipTitle: widget.candleTooltipTitle,
-                                  candleTooltipRows: widget.candleTooltipRows,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

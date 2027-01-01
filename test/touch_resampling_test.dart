@@ -113,4 +113,24 @@ void main() {
       expect(moved, closeTo(step, step * 0.05));
     }
   });
+
+  testWidgets('pausing resampling nests and restores it', (tester) async {
+    final binding = GestureBinding.instance..resamplingEnabled = true;
+    pauseTouchResampling(binding);
+    pauseTouchResampling(binding);
+    expect(binding.resamplingEnabled, isFalse);
+    resumeTouchResampling(binding);
+    expect(binding.resamplingEnabled, isFalse);
+    resumeTouchResampling(binding);
+    expect(binding.resamplingEnabled, isTrue);
+    resumeTouchResampling(binding);
+    expect(binding.resamplingEnabled, isTrue);
+  });
+
+  testWidgets('resuming leaves resampling off when it was off', (tester) async {
+    final binding = GestureBinding.instance..resamplingEnabled = false;
+    pauseTouchResampling(binding);
+    resumeTouchResampling(binding);
+    expect(binding.resamplingEnabled, isFalse);
+  });
 }

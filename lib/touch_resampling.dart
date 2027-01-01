@@ -44,3 +44,27 @@ void enableTouchResampling(
     ..resamplingEnabled = true
     ..samplingOffset = touchSamplingOffset(refreshRate);
 }
+
+var _pauseCount = 0;
+var _resumeResampling = false;
+
+/// Stops resampling touch input until [resumeTouchResampling] is called.
+///
+/// Resampling smooths scrolling but reads the finger about two frames late,
+/// which a chart tooltip that tracks the finger shows as lag. Calls nest: the
+/// first pause turns resampling off and the last resume restores it.
+void pauseTouchResampling([GestureBinding? binding]) {
+  final gestures = binding ?? GestureBinding.instance;
+  if (_pauseCount++ == 0) {
+    _resumeResampling = gestures.resamplingEnabled;
+    gestures.resamplingEnabled = false;
+  }
+}
+
+/// Undoes one [pauseTouchResampling] call.
+void resumeTouchResampling([GestureBinding? binding]) {
+  if (_pauseCount == 0) return;
+  if (--_pauseCount == 0 && _resumeResampling) {
+    (binding ?? GestureBinding.instance).resamplingEnabled = true;
+  }
+}

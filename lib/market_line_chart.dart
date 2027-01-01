@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:market_monk/portfolio_chart_scale.dart';
+import 'package:market_monk/touch_resampling.dart';
 
 part 'chart/chart_interaction.dart';
 part 'chart/chart_renderer.dart';
