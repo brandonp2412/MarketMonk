@@ -634,8 +634,8 @@ extension _ChartPortfolioView on ChartsPageState {
     final singleLine = visibleSeries.length == 1;
     final scaleForComparison =
         !valuesOnly && (!singleLine || _selectedFavorites.isNotEmpty);
-    final chartSeries = <MarketLineChartSeries>[];
-    final chartCandles = <MarketCandlePoint>[];
+    final chartSeries = <LineChartSeries>[];
+    final chartCandles = <LineChartCandle>[];
     final candleTooltipRowsByIndex = <int, List<String>>{};
     for (final entry in visibleSeries.entries) {
       final accountIndex = accounts.indexOf(entry.key);
@@ -707,7 +707,7 @@ extension _ChartPortfolioView on ChartsPageState {
                 for (final point in entry.value)
                   recordedReturns[point.date] ?? 0.0,
               ]
-            : scalePortfolioSeriesForComparison(comparisonValues),
+            : scaleToPercentChange(comparisonValues),
         _ => entry.value.map((point) => point.value).toList(growable: false)
       };
       final baseline = comparisonValues.firstWhere(
@@ -728,7 +728,7 @@ extension _ChartPortfolioView on ChartsPageState {
         final rawOhlc = ohlcByDate?[point.date];
         if (rawOhlc != null) {
           chartCandles.add(
-            MarketCandlePoint(
+            LineChartCandle(
               column: column,
               seriesIndex: seriesIndex,
               open: chartValue(rawOhlc.open),
@@ -751,7 +751,7 @@ extension _ChartPortfolioView on ChartsPageState {
               index == 0 ? displayValues[index] : displayValues[index - 1];
           final close = displayValues[index];
           chartCandles.add(
-            MarketCandlePoint(
+            LineChartCandle(
               column: column,
               seriesIndex: seriesIndex,
               sampled: true,
@@ -772,14 +772,14 @@ extension _ChartPortfolioView on ChartsPageState {
         }
       }
       chartSeries.add(
-        MarketLineChartSeries(
+        LineChartSeries(
           name: entry.key == _combinedChartKey ? 'Combined' : entry.key,
           color: color,
           strokeWidth: 2.5,
           fill: true,
           points: [
             for (var index = 0; index < entry.value.length; index++)
-              MarketLineChartPoint(
+              LineChartPoint(
                 chartPositions?[dateIndex[entry.value[index].date]!] ??
                     dateIndex[entry.value[index].date]!.toDouble(),
                 displayValues[index],
@@ -823,7 +823,7 @@ extension _ChartPortfolioView on ChartsPageState {
               ),
             ),
           Expanded(
-            child: MarketLineChart(
+            child: LineChart(
               key: ValueKey('portfolio|$years|$months|$days'),
               range: _chartRangeFor(sortedDates),
               onRangeChanged: (range) => _setChartRange(sortedDates, range),
@@ -831,7 +831,8 @@ extension _ChartPortfolioView on ChartsPageState {
               series: chartSeries,
               candles: chartCandles,
               showCandlesticks: _showCandlesticks,
-              candleSelection: _candleSelection,
+              stickyTooltip: _showCandlesticks,
+              externalSelection: _candleSelection,
               candleTooltipTitle: (index) =>
                   index >= 0 && index < sortedDates.length
                       ? formatter.format(sortedDates[index])
@@ -887,6 +888,7 @@ extension _ChartPortfolioView on ChartsPageState {
               showGridlines: settings.showChartGridlines,
               fillChartArea: settings.fillChartArea,
               leftInset: scaleForComparison ? 72 : 64,
+              rightInset: 32,
               accessibilityLabel: context.l10n.text('Portfolio performance'),
               accessibilityValue:
                   '${chartSeries.length} ${context.l10n.text('portfolios')}',

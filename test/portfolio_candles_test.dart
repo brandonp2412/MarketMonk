@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/background_network_coordinator.dart';
 import 'package:market_monk/ibkr_api.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/provisional_portfolio.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/utils.dart';
@@ -102,7 +102,7 @@ void main() {
     expect(find.byKey(const Key('chart-menu-candles')), findsOneWidget);
     await tester.tap(find.byKey(const Key('chart-menu-candles')));
     await tester.pumpAndSettle();
-    var chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    var chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.showCandlesticks, true);
     expect(chart.candles, isNotEmpty);
     expect(chart.candles.every((bar) => bar.sampled), true);
@@ -110,12 +110,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('chart-menu-rolling-average')));
     await tester.pumpAndSettle();
-    chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.showRollingAverage, true);
 
     await tester.tap(find.text('SPY'));
     await tester.pumpAndSettle();
-    chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series, hasLength(2));
     expect(chart.candles.any((bar) => bar.sampled), true);
     expect(chart.candles.any((bar) => !bar.sampled), true);

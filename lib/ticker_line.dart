@@ -2,18 +2,17 @@
 
 import 'dart:math' as math;
 
-import 'package:drafter/drafter.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:market_monk/market_line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/utils.dart';
 import 'package:provider/provider.dart';
 
 class TickerLine extends StatelessWidget {
-  final List<MarketLineChartPoint> spots;
+  final List<LineChartPoint> spots;
   final Iterable<DateTime> dates;
-  final List<MarketCandlePoint> candles;
+  final List<LineChartCandle> candles;
   final bool showCandlesticks;
   final ValueNotifier<int?>? candleSelection;
 
@@ -114,18 +113,18 @@ class TickerLine extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: MarketLineChart(
+          child: LineChart(
             range: range,
             showRollingAverage: showRollingAverage,
             onRangeChanged: onRangeChanged,
             pickRange: pickRange,
             series: [
-              MarketLineChartSeries(
+              LineChartSeries(
                 points: datePositions == null
                     ? spots
                     : [
                         for (var index = 0; index < spots.length; index++)
-                          MarketLineChartPoint(
+                          LineChartPoint(
                             datePositions[index],
                             spots[index].y,
                             column: spots[index].column,
@@ -152,7 +151,8 @@ class TickerLine extends StatelessWidget {
                   ),
             candles: candles,
             showCandlesticks: showCandlesticks,
-            candleSelection: candleSelection,
+            stickyTooltip: showCandlesticks,
+            externalSelection: candleSelection,
             candleTooltipTitle: switch (true) {
               _ when showCandlesticks => (index) => index < datesList.length
                   ? tooltipFormatter.format(datesList[index])
@@ -178,6 +178,7 @@ class TickerLine extends StatelessWidget {
             showGridlines: settings.showChartGridlines,
             fillChartArea: settings.fillChartArea,
             leftInset: 64,
+            rightInset: 32,
             accessibilityLabel: 'Price history',
             accessibilityValue: switch (true) {
               _ when loading => 'Loading prices',

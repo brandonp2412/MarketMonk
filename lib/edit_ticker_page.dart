@@ -12,7 +12,7 @@ import 'package:market_monk/empty_state.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/logging.dart';
 import 'package:market_monk/market_data_store.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:market_monk/utils.dart';
@@ -179,7 +179,7 @@ class _EditTickerPageState extends State<EditTickerPage> {
     ];
     final spots = [
       for (var index = 0; index < nativePrices.length; index++)
-        MarketLineChartPoint(
+        LineChartPoint(
           index.toDouble(),
           nativePrices[index],
           column: index,

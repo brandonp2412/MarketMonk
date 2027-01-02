@@ -17,7 +17,7 @@ import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/sqlite_settings.dart';
 import 'package:market_monk/startup_failure_page.dart';
-import 'package:market_monk/touch_resampling.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/vi_hotkeys.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';

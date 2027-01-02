@@ -1,10 +1,9 @@
 import 'sqlite_test_support.dart';
 
-import 'package:drafter/painting.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:provider/provider.dart';
@@ -34,9 +33,9 @@ void main() {
                 dates: dates,
                 requestedStartDate: start,
                 spots: const [
-                  MarketLineChartPoint(0, 100, column: 0),
-                  MarketLineChartPoint(1, 120, column: 1),
-                  MarketLineChartPoint(2, 150, column: 2),
+                  LineChartPoint(0, 100, column: 0),
+                  LineChartPoint(1, 120, column: 1),
+                  LineChartPoint(2, 150, column: 2),
                 ],
               ),
             ),
@@ -46,7 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.points, hasLength(3));
     expect(chart.xAxisBounds, isNull);
     expect(chart.xAxisPositions!.first, greaterThan(1000));
@@ -79,8 +78,8 @@ void main() {
               intraday: true,
               dates: dates,
               spots: const [
-                MarketLineChartPoint(0, 100),
-                MarketLineChartPoint(1, 110),
+                LineChartPoint(0, 100),
+                LineChartPoint(1, 110),
               ],
             ),
           ),
@@ -88,7 +87,7 @@ void main() {
       ),
     );
     await tester.pump();
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.xLabels, ['09:30', '10:15']);
     final ticker = tester.widget<TickerLine>(find.byType(TickerLine));
     expect(
@@ -98,7 +97,7 @@ void main() {
   });
 
   test('x-axis selection keeps both ends and balances middle labels', () {
-    final selected = MarketLineChart.selectXAxisLabelIndices(
+    final selected = selectXAxisLabelIndices(
       const [0, 20, 40, 60, 80, 100],
       const [18, 18, 18, 18, 18, 18],
       12,
@@ -109,24 +108,24 @@ void main() {
   test(
     'dense x axes measure labels based on width rather than history size',
     () {
-      final candidates = MarketLineChart.xAxisLabelCandidates(10000, 960);
+      final candidates = xAxisLabelCandidates(10000, 960);
       expect(candidates.length, lessThanOrEqualTo(80));
       expect(candidates.first, 0);
       expect(candidates.last, 9999);
       expect(candidates.toSet(), hasLength(candidates.length));
       expect(
-        MarketLineChart.xAxisLabelCandidates(6, 960),
+        xAxisLabelCandidates(6, 960),
         orderedEquals([0, 1, 2, 3, 4, 5]),
       );
-      expect(MarketLineChart.xAxisLabelCandidates(0, 960), isEmpty);
-      expect(MarketLineChart.xAxisLabelCandidates(1, 0), [0]);
-      expect(MarketLineChart.xAxisLabelCandidates(10000, 0), [0, 9999]);
+      expect(xAxisLabelCandidates(0, 960), isEmpty);
+      expect(xAxisLabelCandidates(1, 0), [0]);
+      expect(xAxisLabelCandidates(10000, 0), [0, 9999]);
     },
   );
 
   test('TickerLine tooltip shows price and date on the same line', () {
     final date = DateTime(2026, 1, 2);
-    const spot = MarketLineChartPoint(0, 123.45, column: 0);
+    const spot = LineChartPoint(0, 123.45, column: 0);
     final chart = TickerLine(dates: [date], spots: const [spot]);
 
     final tooltip = chart.tooltipTextAt(0, DateFormat('d/M/yy'));

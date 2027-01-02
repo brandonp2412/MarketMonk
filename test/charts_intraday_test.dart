@@ -9,7 +9,7 @@ import 'package:market_monk/market_chart_loading.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/intraday_market_data.dart';
 import 'package:market_monk/main.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:market_monk/utils.dart';
@@ -186,8 +186,8 @@ void main() {
           isUtc: true,
         ).toLocal(),
       );
-      final chart = tester.widget<MarketLineChart>(
-        find.byType(MarketLineChart),
+      final chart = tester.widget<LineChart>(
+        find.byType(LineChart),
       );
       expect(chart.xLabels.first, contains(RegExp(r'\d{2}:\d{2}')));
       expect(find.text('Yahoo · 1 min · Local time'), findsOneWidget);
@@ -220,7 +220,7 @@ void main() {
     expect(ticker.spots.single.y, 1.23);
     expect(find.text('Yahoo · 1 day · Local time'), findsOneWidget);
     expect(ticker.nativeCurrency, 'GBP');
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
     expect(find.textContaining('fixed-price asset'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -280,7 +280,7 @@ void main() {
       },
     );
     await tester.pumpAndSettle();
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(
       chart.series.single.points.map((point) => point.y),
       [996, 998, 1000],
@@ -393,26 +393,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('MSFT'));
     await tester.pumpAndSettle();
-    final previous = tester.widget<MarketLineChart>(
-      find.byType(MarketLineChart),
+    final previous = tester.widget<LineChart>(
+      find.byType(LineChart),
     );
     expect(previous.series, hasLength(2));
 
     await tester.tap(find.byKey(const Key('chart-period-5d')));
     await tester.pump();
     expect(find.byKey(const Key('chart-period-loading')), findsOneWidget);
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
 
     first.complete(_prices(200, currency: 'USD', count: 6));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('chart-period-loading')), findsOneWidget);
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
 
     second.complete(_prices(300, currency: 'USD', count: 6));
     await tester.pumpAndSettle();
-    final updated = tester.widget<MarketLineChart>(
-      find.byType(MarketLineChart),
+    final updated = tester.widget<LineChart>(
+      find.byType(LineChart),
     );
     expect(updated.series, hasLength(2));
     expect(updated.series.every((series) => series.points.length == 6), isTrue);
@@ -421,8 +421,8 @@ void main() {
     final loadedRequests = requests;
     await tester.tap(find.byKey(const Key('chart-period-1d')));
     await tester.pump();
-    final restoredDay = tester.widget<MarketLineChart>(
-      find.byType(MarketLineChart),
+    final restoredDay = tester.widget<LineChart>(
+      find.byType(LineChart),
     );
     expect(restoredDay.series, hasLength(2));
     expect(
@@ -432,8 +432,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('chart-period-5d')));
     await tester.pump();
-    final restoredWeek = tester.widget<MarketLineChart>(
-      find.byType(MarketLineChart),
+    final restoredWeek = tester.widget<LineChart>(
+      find.byType(LineChart),
     );
     expect(restoredWeek.series, hasLength(2));
     expect(
@@ -460,7 +460,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('AAPL'));
     await tester.pumpAndSettle();
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.name, 'AAPL');
     expect(chart.series.single.points, hasLength(12));
     expect(chart.series.single.points.first.y, 0);
@@ -516,7 +516,7 @@ void main() {
       },
     );
     await tester.pumpAndSettle();
-    var chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    var chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.name, 'Default');
     expect(chart.series.single.points, hasLength(12));
     expect(chart.series.single.points.first.y, 945);
@@ -526,7 +526,7 @@ void main() {
     expect(find.textContaining('TWR'), findsNothing);
     await tester.tap(find.byKey(const Key('chart-period-1d')));
     await tester.pumpAndSettle();
-    chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.points, hasLength(3));
     expect(chart.series.single.points.first.y, 990);
     expect(chart.series.single.points.last.y, 1000);
@@ -534,7 +534,7 @@ void main() {
     now = now.add(const Duration(minutes: 10));
     await tester.tap(find.byKey(const Key('chart-period-5d')));
     await tester.pump();
-    chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.points, hasLength(12));
     expect(find.bySemanticsLabel('Loading portfolio'), findsNothing);
     await tester.pumpAndSettle();
@@ -578,7 +578,7 @@ void main() {
       },
     );
     await tester.pumpAndSettle();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('chart-period-2y')));
     await tester.pump();
@@ -643,7 +643,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.bySemanticsLabel('Loading portfolio'), findsNothing);
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.where((line) => line.name == 'AAPL'), hasLength(1));
 
     pendingPerformance.complete(
@@ -707,13 +707,13 @@ void main() {
       },
     );
     await tester.pumpAndSettle();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     await tester.tap(find.byKey(const Key('chart-period-1m')));
     await tester.pump();
 
     expect(find.text('Historical prices unavailable'), findsNothing);
     expect(find.byKey(const Key('chart-period-loading')), findsOneWidget);
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
 
     final recentMonday = DateTime.now().subtract(
       Duration(days: DateTime.now().weekday - DateTime.monday),
@@ -734,7 +734,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Historical prices unavailable'), findsNothing);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
   });
 
   testWidgets('portfolio paces independent Yahoo holding requests', (
@@ -787,7 +787,7 @@ void main() {
       request.complete(_prices(100, currency: 'USD'));
     }
     await tester.pumpAndSettle();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
   });
 
   testWidgets('5d favorite waits for intraday before plotting', (tester) async {
@@ -813,7 +813,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('AAPL').first);
     await tester.pump();
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
     expect(
       find.byKey(const Key('chart-account-selector-Default')),
       findsOneWidget,
@@ -823,8 +823,7 @@ void main() {
       _prices(200, currency: 'USD', count: 12, intervalSeconds: 900),
     );
     await tester.pumpAndSettle();
-    final series =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart)).series;
+    final series = tester.widget<LineChart>(find.byType(LineChart)).series;
     expect(
       series.where((line) => line.name == 'AAPL').single.points,
       hasLength(12),
@@ -960,7 +959,7 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining('Daily preview'), findsNothing);
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
     expect(
       find.byKey(const Key('chart-account-selector-Default')),
       findsOneWidget,
@@ -987,11 +986,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Daily preview'), findsNothing);
     expect(
-      tester
-          .widget<MarketLineChart>(find.byType(MarketLineChart))
-          .series
-          .single
-          .points,
+      tester.widget<LineChart>(find.byType(LineChart)).series.single.points,
       hasLength(12),
     );
   });

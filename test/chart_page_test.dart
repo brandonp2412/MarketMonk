@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:market_monk/historical_valuations.dart';
 
-import 'package:drafter/drafter.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:market_monk/database.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,8 +16,8 @@ import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/empty_state.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/main.dart';
-import 'package:market_monk/market_line_chart.dart';
-import 'package:market_monk/portfolio_chart_scale.dart';
+import 'package:line_chart/line_chart.dart';
+
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/utils.dart';
 import 'package:provider/provider.dart';
@@ -106,8 +105,7 @@ void main() {
         find.descendant(of: combined, matching: find.text('+32.50%')),
         findsOneWidget,
       );
-      final chart =
-          tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
       expect(chart.series.map((s) => s.name), ['Default']);
     }
 
@@ -116,7 +114,7 @@ void main() {
     await tester.tap(combined);
     await tester.pumpAndSettle();
     final before = tester
-        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .widget<LineChart>(find.byType(LineChart))
         .series
         .single
         .points
@@ -131,7 +129,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .widget<LineChart>(find.byType(LineChart))
           .series
           .single
           .points
@@ -225,7 +223,7 @@ void main() {
       find.text('Holdings value'),
       findsOneWidget,
     );
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.series.single.name, 'Combined');
     expect(chart.yLabelFormatter(240), contains(r'$'));
     expect(chart.yLabelFormatter(240), isNot(contains('%')));
@@ -351,7 +349,7 @@ void main() {
     await tester.tap(combined);
     await tester.pumpAndSettle();
     expectCombined();
-    final line = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final line = tester.widget<LineChart>(find.byType(LineChart));
     expect(line.series.single.name, 'Combined');
     expect(line.series.single.points.first.y, closeTo(331258.47, 0.01));
     expect(line.series.single.points.last.y, closeTo(336746.59, 0.01));
@@ -451,7 +449,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final before = tester
-        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .widget<LineChart>(find.byType(LineChart))
         .series
         .map((s) => s.name)
         .toList();
@@ -497,8 +495,7 @@ void main() {
       true,
     );
     expect(combinedLabels(), labelsBeforeToggle);
-    final combined =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final combined = tester.widget<LineChart>(find.byType(LineChart));
     expect(combined.series.single.name, 'Combined');
     expect(combined.series.single.points.first.y, closeTo(100, 1e-5));
     expect(combined.series.single.points.last.y, closeTo(200, 1e-5));
@@ -508,7 +505,7 @@ void main() {
     expect(combinedLabels(), labelsBeforeToggle);
     expect(
       tester
-          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .widget<LineChart>(find.byType(LineChart))
           .series
           .map((s) => s.name),
       before,
@@ -588,7 +585,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final before = tester
-        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .widget<LineChart>(find.byType(LineChart))
         .series
         .map((s) => s.name)
         .toList();
@@ -618,14 +615,13 @@ void main() {
     await tester.tap(find.byKey(const Key('chart-account-selector-combined')));
     await tester.pump();
     expect(find.byType(MarketChartLoading), findsNothing);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     await tester.pumpAndSettle();
     expect(
       tester.widget<IgnorePointer>(individualPointer.first).ignoring,
       true,
     );
-    final combined =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final combined = tester.widget<LineChart>(find.byType(LineChart));
     expect(combined.series.single.name, 'Combined');
     expect(combined.series.single.points.first.y, 100);
     expect(combined.series.single.points.last.y, 200);
@@ -634,7 +630,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<MarketLineChart>(find.byType(MarketLineChart))
+          .widget<LineChart>(find.byType(LineChart))
           .series
           .map((s) => s.name),
       before,
@@ -716,7 +712,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final before = tester
-        .widget<MarketLineChart>(find.byType(MarketLineChart))
+        .widget<LineChart>(find.byType(LineChart))
         .series
         .map((s) => s.name)
         .toList();
@@ -737,8 +733,8 @@ void main() {
   });
 
   test('portfolio comparison scaling normalizes different account sizes', () {
-    final large = scalePortfolioSeriesForComparison([100000, 110000]);
-    final small = scalePortfolioSeriesForComparison([1000, 1200]);
+    final large = scaleToPercentChange([100000, 110000]);
+    final small = scaleToPercentChange([1000, 1200]);
     expect(large[0], closeTo(0, 1e-9));
     expect(large[1], closeTo(10, 1e-9));
     expect(small[0], closeTo(0, 1e-9));
@@ -1229,13 +1225,13 @@ void main() {
         ),
       );
 
-      expect(find.byType(MarketLineChart), findsNothing);
+      expect(find.byType(LineChart), findsNothing);
       expect(find.byType(MarketChartLoading), findsNothing);
 
       await tester.pump();
 
-      final chart = tester.widget<MarketLineChart>(
-        find.byType(MarketLineChart),
+      final chart = tester.widget<LineChart>(
+        find.byType(LineChart),
       );
       final cachedSpots = chart.series.single.points;
       expect(cachedSpots, hasLength(9));
@@ -1347,7 +1343,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     final chartHeight = tester.view.physicalSize.height * 0.30;
 
     final selector = find.byKey(const Key('chart-account-selector-Default'));
@@ -1383,7 +1379,7 @@ void main() {
     await tester.tap(showAll);
     await tester.pumpAndSettle();
     expect(find.text('All portfolios are hidden'), findsNothing);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(tester.takeException(), null);
     expect(
       backgroundNetworkCoordinator.startedCount(RequestCategory.ibkrHistorical),
@@ -1465,8 +1461,7 @@ void main() {
       );
       await tester.pump();
 
-      final chart =
-          tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
       final spots = chart.series.single.points;
       expect(spots, hasLength(3));
       expect(spots.last.y, closeTo(9500 / 1.7, 1e-6));
@@ -1546,8 +1541,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final chart =
-          tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
       final spots = chart.series.single.points;
       expect(spots, hasLength(4));
       expect(spots.last.y, closeTo(10000 / 1.7, 1e-6));
@@ -1747,8 +1741,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Earlier history unavailable'), findsNothing);
-    final longRange =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final longRange = tester.widget<LineChart>(find.byType(LineChart));
     expect(longRange.series.single.points, hasLength(2));
     expect(longRange.xAxisBounds, isNull);
     expect(
@@ -2237,14 +2230,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('SPY').first);
     await tester.pumpAndSettle();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
 
     await tester.pumpWidget(page(false));
     await tester.pump();
     await tester.pumpWidget(page(true));
     await tester.pump();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -2295,14 +2288,14 @@ void main() {
     await tester.pumpWidget(page(true));
     await tester.pumpAndSettle();
     expect(stockLoads, 1);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
 
     await tester.pumpWidget(page(false));
     await tester.pump();
     await tester.pumpWidget(page(true));
     await tester.pump();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
     expect(
       stockLoads,
@@ -2391,8 +2384,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(nonRefreshCount, 1);
-    expect(find.byType(MarketLineChart), findsOneWidget);
-    final before = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    expect(find.byType(LineChart), findsOneWidget);
+    final before = tester.widget<LineChart>(find.byType(LineChart));
     expect(before.series.single.points, hasLength(2));
 
     await tester.tap(find.byTooltip('Refresh'));
@@ -2400,7 +2393,7 @@ void main() {
     expect(refreshCount, 1);
     expect(brokerCount, 0);
     expect(
-      find.byType(MarketLineChart),
+      find.byType(LineChart),
       findsOneWidget,
       reason: 'Cached SPY chart must remain visible during refresh',
     );
@@ -2409,7 +2402,7 @@ void main() {
     // Provider never answers: the visual loading state must still end.
     await tester.pump(const Duration(seconds: 9));
     await tester.pump();
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(MarketChartLoading), findsNothing);
     expect(refreshCount, 1);
     expect(brokerCount, 0);
@@ -2618,7 +2611,7 @@ void main() {
         find.ancestor(of: refresh, matching: find.byType(IconButton)),
       );
       expect(refreshButton.onPressed, isNull);
-      expect(find.byType(MarketLineChart), findsOneWidget);
+      expect(find.byType(LineChart), findsOneWidget);
 
       // A pull returns immediately even while IBKR is unresolved, because a
       // fully rendered cached chart remains available. Repeated pulls must
@@ -2629,7 +2622,7 @@ void main() {
           .timeout(const Duration(milliseconds: 500));
       await tester.pump();
       expect(performanceLoads, 1);
-      expect(find.byType(MarketLineChart), findsOneWidget);
+      expect(find.byType(LineChart), findsOneWidget);
       expect(find.byType(MarketChartLoading), findsNothing);
       final stillUpdating = tester.widget<IconButton>(
         find.ancestor(of: refresh, matching: find.byType(IconButton)),
@@ -2733,7 +2726,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
 
     accounts.requestIbkrRefresh();
@@ -2741,7 +2734,7 @@ void main() {
 
     expect(portfolioLoads, 1);
     expect(performanceLoads, 1);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
   });
 }

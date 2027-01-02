@@ -1,12 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
-MarketLineChartSeries _line(double base, Color color) => MarketLineChartSeries(
+LineChartSeries _line(double base, Color color) => LineChartSeries(
       points: [
-        for (var i = 0; i < 20; i++)
-          MarketLineChartPoint(i.toDouble(), base + i),
+        for (var i = 0; i < 20; i++) LineChartPoint(i.toDouble(), base + i),
       ],
       color: color,
     );
@@ -21,11 +20,11 @@ Widget _chartInPages(ValueNotifier<int?> selection, PageController pages) =>
               child: SizedBox(
                 width: 400,
                 height: 300,
-                child: MarketLineChart(
+                child: LineChart(
                   series: [_line(100, Colors.blue), _line(90, Colors.red)],
                   xLabels: [for (var i = 0; i < 20; i++) '$i'],
                   pointCount: 20,
-                  candleSelection: selection,
+                  externalSelection: selection,
                   yLabelFormatter: (value) => value.toStringAsFixed(0),
                   tooltipRowLabel: (mark) => mark.value.toStringAsFixed(0),
                   curveLines: false,
@@ -49,7 +48,7 @@ void main() {
     await tester.pumpWidget(_chartInPages(selection, pages));
     GestureBinding.instance.resamplingEnabled = true;
 
-    final chart = tester.getRect(find.byType(MarketLineChart));
+    final chart = tester.getRect(find.byType(LineChart));
     final gesture =
         await tester.startGesture(Offset(chart.left + 120, chart.center.dy));
     final seen = <int?>[];
@@ -88,7 +87,7 @@ void main() {
     await tester.pumpWidget(_chartInPages(selection, pages));
     GestureBinding.instance.resamplingEnabled = true;
 
-    final chart = tester.getRect(find.byType(MarketLineChart));
+    final chart = tester.getRect(find.byType(LineChart));
     final gesture =
         await tester.startGesture(Offset(chart.left + 120, chart.center.dy));
     await tester.pump(const Duration(milliseconds: 600));

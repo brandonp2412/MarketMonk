@@ -1,12 +1,10 @@
-import 'package:drafter/drafter.dart';
-import 'package:drafter/painting.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/provisional_portfolio.dart';
 import 'package:market_monk/ibkr_api.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/utils.dart';
 import 'package:provider/provider.dart';
@@ -272,8 +270,7 @@ void main() {
           .buildScene(tester.getSize(find.byType(ChartCanvas)));
     }
 
-    final orderedChart =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final orderedChart = tester.widget<LineChart>(find.byType(LineChart));
     expect(
       orderedChart.series.map((series) => series.name),
       ['SPY', 'Default'],
@@ -317,7 +314,7 @@ void main() {
     expect(account.last.value, closeTo((1.04 / 1.02 - 1) * 100, 1e-9));
     expect(benchmark.first.value, closeTo(0, 1e-9));
     expect(benchmark.last.value, closeTo((120 / 115 - 1) * 100, 1e-9));
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.tooltipRowLabel(account.last), contains('+1.96%'));
     expect(chart.tooltipRowLabel(benchmark.last), contains('+4.35%'));
   });

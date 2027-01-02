@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/charts/chart_widgets.dart';
 import 'package:market_monk/main.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:market_monk/vi_hotkeys.dart';
 import 'package:market_monk/utils.dart';
@@ -219,7 +219,7 @@ void main() {
 
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('AAPL'), findsNothing);
-    expect(find.byType(MarketLineChart), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
     expect(prefs.getStringList('favoriteStocks'), isEmpty);
   });
 
@@ -276,8 +276,7 @@ void main() {
 
       expect(find.text('Favorite'), findsNothing);
       expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
-      final chart =
-          tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
       expect(chart.series.single.name, 'AAPL');
       expect(chart.series.single.points.first.y, 0);
       expect(chart.series.single.points.last.y, greaterThan(0));
@@ -287,7 +286,7 @@ void main() {
       await tester.tap(find.text('AAPL'));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
-      expect(find.byType(MarketLineChart), findsNothing);
+      expect(find.byType(LineChart), findsNothing);
       expect(find.text('AAPL'), findsOneWidget);
       final prefs = await SqliteSettings.getInstance();
       expect(prefs.getStringList('favoriteStocks'), ['AAPL']);

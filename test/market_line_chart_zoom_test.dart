@@ -1,20 +1,17 @@
 import 'dart:collection';
 import 'dart:ui' as ui;
 
-import 'package:drafter/drafter.dart';
-import 'package:drafter/painting.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/desktop_context_menu.dart';
-import 'package:market_monk/portfolio_chart_scale.dart';
 
 /// Counts point visits rather than relying on machine-specific wall time.
-class _CountingPoints extends ListBase<MarketLineChartPoint> {
-  final List<MarketLineChartPoint> _points;
+class _CountingPoints extends ListBase<LineChartPoint> {
+  final List<LineChartPoint> _points;
   int reads = 0;
   _CountingPoints(this._points);
   @override
@@ -22,13 +19,13 @@ class _CountingPoints extends ListBase<MarketLineChartPoint> {
   @override
   set length(int value) => throw UnsupportedError('immutable');
   @override
-  MarketLineChartPoint operator [](int index) {
+  LineChartPoint operator [](int index) {
     reads++;
     return _points[index];
   }
 
   @override
-  void operator []=(int index, MarketLineChartPoint value) =>
+  void operator []=(int index, LineChartPoint value) =>
       throw UnsupportedError('immutable');
 }
 
@@ -38,7 +35,7 @@ void main() {
     bool pageMenu = false,
     bool showRollingAverage = false,
     int pointCount = 10,
-    List<MarketLineChartSeries>? series,
+    List<LineChartSeries>? series,
     ValueChanged<int>? onTooltipIndex,
     TargetPlatform platform = TargetPlatform.linux,
     bool pickRange = false,
@@ -54,13 +51,13 @@ void main() {
               child: SizedBox(
                 width: 800,
                 height: 300,
-                child: MarketLineChart(
+                child: LineChart(
                   series: series ??
                       [
-                        MarketLineChartSeries(
+                        LineChartSeries(
                           points: [
                             for (var i = 0; i < pointCount; i++)
-                              MarketLineChartPoint(
+                              LineChartPoint(
                                 i.toDouble(),
                                 i + valueOffset,
                               ),
@@ -79,6 +76,8 @@ void main() {
                   pickRange: pickRange,
                   curveLines: false,
                   curveSmoothness: 0,
+                  leftInset: 64,
+                  rightInset: 32,
                 ),
               ),
             ),
@@ -123,7 +122,7 @@ void main() {
     const count = 1500;
     final points = _CountingPoints([
       for (var i = 0; i < count; i++)
-        MarketLineChartPoint(
+        LineChartPoint(
           (i + i ~/ 5).toDouble(),
           (i % 17).toDouble(),
           column: i,
@@ -135,9 +134,9 @@ void main() {
           body: SizedBox(
             width: 800,
             height: 300,
-            child: MarketLineChart(
+            child: LineChart(
               series: [
-                MarketLineChartSeries(points: points, color: Colors.blue),
+                LineChartSeries(points: points, color: Colors.blue),
               ],
               xLabels: List.generate(count, (i) => 'Day $i'),
               xAxisPositions:
@@ -190,27 +189,27 @@ void main() {
             body: SizedBox(
               width: 800,
               height: 300,
-              child: MarketLineChart(
+              child: LineChart(
                 series: [
-                  MarketLineChartSeries(
+                  LineChartSeries(
                     color: Colors.blue,
                     points: const [
-                      MarketLineChartPoint(0, 100, column: 0),
-                      MarketLineChartPoint(1, 101, column: 1),
+                      LineChartPoint(0, 100, column: 0),
+                      LineChartPoint(1, 101, column: 1),
                     ],
                   ),
                 ],
                 xLabels: const ['27 Oct', '28 Oct'],
                 pointCount: 2,
                 candles: const [
-                  MarketCandlePoint(
+                  LineChartCandle(
                     column: 0,
                     open: 99,
                     high: 102,
                     low: 98,
                     close: 100,
                   ),
-                  MarketCandlePoint(
+                  LineChartCandle(
                     column: 1,
                     open: 100,
                     high: 103,
@@ -219,7 +218,8 @@ void main() {
                   ),
                 ],
                 showCandlesticks: showCandlesticks,
-                candleSelection: selected,
+                stickyTooltip: showCandlesticks,
+                externalSelection: selected,
                 candleTooltipTitle: (_) {
                   titleCalls++;
                   return '28 Oct 2026';
@@ -238,6 +238,9 @@ void main() {
     await tester.pump();
     expect(titleCalls, 0);
     await tester.pumpWidget(chart(true));
+    // Switching candlesticks changes the chart data, which resets the
+    // external selection along with any zoom.
+    selected.value = 0;
     await tester.pump();
     expect(titleCalls, greaterThan(0));
   });
@@ -245,26 +248,26 @@ void main() {
   testWidgets('multi-series sampled and OHLC candles share line geometry',
       (tester) async {
     final source = [
-      MarketLineChartSeries(
+      LineChartSeries(
         color: Colors.orange,
         name: 'Portfolio',
         points: [
           for (var i = 0; i < 12; i++)
-            MarketLineChartPoint(i.toDouble(), i.toDouble(), column: i),
+            LineChartPoint(i.toDouble(), i.toDouble(), column: i),
         ],
       ),
-      MarketLineChartSeries(
+      LineChartSeries(
         color: Colors.blue,
         name: 'Favorite',
         points: [
           for (var i = 0; i < 12; i++)
-            MarketLineChartPoint(i.toDouble(), i * 1.5, column: i),
+            LineChartPoint(i.toDouble(), i * 1.5, column: i),
         ],
       ),
     ];
     final candles = [
       for (var i = 0; i < 12; i++) ...[
-        MarketCandlePoint(
+        LineChartCandle(
           column: i,
           seriesIndex: 0,
           sampled: true,
@@ -273,7 +276,7 @@ void main() {
           low: (i == 0 ? 0 : i - 1).toDouble(),
           close: i.toDouble(),
         ),
-        MarketCandlePoint(
+        LineChartCandle(
           column: i,
           seriesIndex: 1,
           open: i * 1.5 - 0.5,
@@ -288,7 +291,7 @@ void main() {
             body: SizedBox(
               height: 300,
               width: 600,
-              child: MarketLineChart(
+              child: LineChart(
                 series: source,
                 candles: candles,
                 showCandlesticks: show,
@@ -336,13 +339,13 @@ void main() {
                 child: SizedBox(
                   width: 800,
                   height: 300,
-                  child: MarketLineChart(
+                  child: LineChart(
                     series: [
-                      MarketLineChartSeries(
+                      LineChartSeries(
                         color: Colors.blue,
                         points: [
                           for (var i = 0; i < positions.length; i++)
-                            MarketLineChartPoint(
+                            LineChartPoint(
                               positions[i],
                               50,
                               column: i,
@@ -352,7 +355,7 @@ void main() {
                     ],
                     candles: [
                       for (var i = 0; i < positions.length; i++)
-                        MarketCandlePoint(
+                        LineChartCandle(
                           column: i,
                           open: 20,
                           high: 60,
@@ -427,7 +430,7 @@ void main() {
     final closes = <double>[100, 106, 103, 114, 112, 119, 117, 125];
     final candles = [
       for (var i = 0; i < closes.length; i++)
-        MarketCandlePoint(
+        LineChartCandle(
           column: i,
           open: closes[i] - 2,
           high: closes[i] + 3,
@@ -443,18 +446,19 @@ void main() {
                 SizedBox(
                   width: 800,
                   height: 300,
-                  child: MarketLineChart(
+                  child: LineChart(
                     series: [
-                      MarketLineChartSeries(
+                      LineChartSeries(
                         points: [
                           for (var i = 0; i < closes.length; i++)
-                            MarketLineChartPoint(i.toDouble(), closes[i]),
+                            LineChartPoint(i.toDouble(), closes[i]),
                         ],
                         color: Colors.amber,
                       ),
                     ],
                     candles: candles,
                     showCandlesticks: showCandlesticks,
+                    stickyTooltip: showCandlesticks,
                     candleTooltipTitle: (_) => '27 Oct 2026',
                     candleTooltipRows: (_) => ['O 100 H 105', 'L 95 C 101'],
                     xLabels: [for (var i = 0; i < closes.length; i++) 'D$i'],
@@ -554,8 +558,10 @@ void main() {
     expect(scene(tester).marks.map((mark) => mark.index), [2, 3, 4, 5, 6, 7]);
     expect(scene(tester).marks.first.center.dx, 64);
     expect(scene(tester).marks.last.center.dx, 768);
-    expect(scene(tester).scale!.minValue, greaterThan(1));
-    expect(scene(tester).scale!.maxValue, lessThan(8));
+    // The zoomed window 2..7 quantises to a (1, 8) axis; the full range
+    // 0..9 spans (0, 10), so both ends moved inward.
+    expect(scene(tester).scale!.minValue, greaterThan(0));
+    expect(scene(tester).scale!.maxValue, lessThan(10));
     await drag(tester, 3, 5);
     expect(scene(tester).marks.map((mark) => mark.index), [3, 4, 5]);
     await resetRange(tester);
@@ -591,11 +597,11 @@ void main() {
     final tooltipIndexes = <int>[];
     final lines = [
       for (var line = 0; line < 2; line++)
-        MarketLineChartSeries(
+        LineChartSeries(
           color: line == 0 ? Colors.blue : Colors.red,
           points: [
             for (var i = 0; i < 10; i++)
-              MarketLineChartPoint(i.toDouble(), i + line.toDouble()),
+              LineChartPoint(i.toDouble(), i + line.toDouble()),
           ],
         ),
     ];
@@ -711,13 +717,13 @@ void main() {
     ];
     final lines = [
       for (var line = 0; line < rawValues.length; line++)
-        MarketLineChartSeries(
+        LineChartSeries(
           color: line == 0 ? Colors.blue : Colors.red,
           points: [
             for (var i = 0; i < 10; i++)
-              MarketLineChartPoint(
+              LineChartPoint(
                 i.toDouble(),
-                scalePortfolioSeriesForComparison(rawValues[line])[i],
+                scaleToPercentChange(rawValues[line])[i],
                 comparisonValue: rawValues[line][i],
               ),
           ],
@@ -729,8 +735,7 @@ void main() {
     await tester.tap(find.text('Start from this date'));
     await tester.pumpAndSettle();
     for (var line = 0; line < rawValues.length; line++) {
-      final expected =
-          scalePortfolioSeriesForComparison(rawValues[line].skip(2));
+      final expected = scaleToPercentChange(rawValues[line].skip(2));
       final marks = scene(tester)
           .marks
           .where((mark) => mark.seriesIndex == line)
@@ -744,7 +749,7 @@ void main() {
     expect(scene(tester).scale!.maxValue, lessThan(10));
     await drag(tester, 4, 7);
     for (var line = 0; line < rawValues.length; line++) {
-      final expected = scalePortfolioSeriesForComparison(
+      final expected = scaleToPercentChange(
         rawValues[line].sublist(4, 8),
       );
       final marks = scene(tester)
@@ -812,7 +817,9 @@ void main() {
       chart(platform: TargetPlatform.android, pickRange: true),
     );
     final marks = scene(tester).marks;
-    final first = await tester.startGesture(marks[0].center);
+    // Start off the axis floor: the lowest point sits exactly on
+    // bounds.bottom, which the range-pointer hit test excludes.
+    final first = await tester.startGesture(marks[1].center);
     await first.moveTo(marks[2].center);
     await tester.pump();
     expect(find.byKey(const Key('chart-range-start-dot')), findsNothing);

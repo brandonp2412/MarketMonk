@@ -16,7 +16,7 @@ import 'package:market_monk/database.dart';
 import 'package:market_monk/edit_ticker_page.dart';
 import 'package:market_monk/holdings_page.dart';
 import 'package:market_monk/main.dart' as app;
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/portfolio_page.dart';
 import 'package:market_monk/settings_page.dart';
@@ -216,10 +216,10 @@ Future<void> generateScreenshot({
   await http.runWithClient(
     () async {
       await appWrapper(tester);
-      final chartFinder = find.byType(MarketLineChart);
+      final chartFinder = find.byType(LineChart);
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       while (!chartFinder.evaluate().any(
-            (element) => (element.widget as MarketLineChart).series.any(
+            (element) => (element.widget as LineChart).series.any(
                   (line) => line.points.length > 1,
                 ),
           )) {
@@ -256,9 +256,9 @@ Future<void> generateScreenshot({
       if (tabBarState == TabBarState.chart &&
           navigateToPage == null &&
           interact == null) {
-        final chartFinder = find.byType(MarketLineChart);
+        final chartFinder = find.byType(LineChart);
         expect(chartFinder, findsWidgets);
-        final chart = tester.widget<MarketLineChart>(chartFinder.first);
+        final chart = tester.widget<LineChart>(chartFinder.first);
         expect(
           chart.series.any((line) => line.points.length > 1),
           isTrue,
@@ -267,8 +267,8 @@ Future<void> generateScreenshot({
         );
       }
 
-      for (final chart in tester.widgetList<MarketLineChart>(
-        find.byType(MarketLineChart),
+      for (final chart in tester.widgetList<LineChart>(
+        find.byType(LineChart),
       )) {
         expect(
           chart.curveLines,

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/bottom_nav.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_page.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:market_monk/settings_state.dart';
@@ -234,8 +234,8 @@ void main() {
     TickerLine ticker() => tester.widget<TickerLine>(
           find.descendant(of: preview, matching: find.byType(TickerLine)),
         );
-    MarketLineChart chart() => tester.widget<MarketLineChart>(
-          find.descendant(of: preview, matching: find.byType(MarketLineChart)),
+    LineChart chart() => tester.widget<LineChart>(
+          find.descendant(of: preview, matching: find.byType(LineChart)),
         );
 
     await tester.enterText(search, 'moving average');

@@ -10,7 +10,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:market_monk/background_network_coordinator.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/ibkr_api.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:provider/provider.dart';
 
@@ -74,11 +74,11 @@ void main() {
       await tester.pump();
     }
 
-    MarketLineChart? chart() {
-      final found = find.byType(MarketLineChart);
+    LineChart? chart() {
+      final found = find.byType(LineChart);
       return found.evaluate().isEmpty
           ? null
-          : tester.widget<MarketLineChart>(found.first);
+          : tester.widget<LineChart>(found.first);
     }
 
     Future<void> capture(String name) async {

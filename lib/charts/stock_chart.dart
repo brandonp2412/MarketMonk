@@ -201,9 +201,9 @@ extension _ChartStockView on ChartsPageState {
     double scale(CandlesCompanion candle) => observedUnit(candle) == null
         ? _centDivisor
         : quoteUnitDivisor(observedUnit(candle)!);
-    final spots = <MarketLineChartPoint>[
+    final spots = <LineChartPoint>[
       for (var index = 0; index < candles.length; index++)
-        MarketLineChartPoint(
+        LineChartPoint(
           index.toDouble(),
           candles[index].close.value / scale(candles[index]),
           column: index,
@@ -262,7 +262,7 @@ extension _ChartStockView on ChartsPageState {
           spots: spots,
           candles: [
             for (var i = 0; i < candles.length; i++)
-              MarketCandlePoint(
+              LineChartCandle(
                 column: i,
                 open: candles[i].open.value / scale(candles[i]),
                 high: candles[i].high.value / scale(candles[i]),

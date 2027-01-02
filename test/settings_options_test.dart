@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/ticker_line.dart';
 import 'package:provider/provider.dart';
 import 'package:market_monk/settings_state.dart';
@@ -45,8 +45,8 @@ void main() {
               height: 300,
               child: TickerLine(
                 spots: const [
-                  MarketLineChartPoint(0, 1),
-                  MarketLineChartPoint(1, 2),
+                  LineChartPoint(0, 1),
+                  LineChartPoint(1, 2),
                 ],
                 dates: [DateTime(2026, 1, 1), DateTime(2026, 1, 2)],
               ),
@@ -56,7 +56,7 @@ void main() {
       ),
     );
     await tester.pump();
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
     expect(chart.showGridlines, isTrue);
     expect(chart.fillChartArea, isFalse);
   });

@@ -1,5 +1,6 @@
 name: market_monk
 description: Stock charts and portfolio tracking for Android, Windows, and Linux
+publish_to: none
 version: 2.0.7+120610
 environment:
   sdk: ^3.5.4
@@ -15,6 +16,9 @@ dependencies:
   csv: ^8.0.0
   yahoo_finance_data_reader: ^1.0.11
   drafter: ^0.3.0
+  line_chart:
+    git:
+      url: https://github.com/brandonp2412/line-chart.git
   intl: ^0.20.1
   drift: ^2.35.4
   drift_flutter: ^0.3.0

@@ -8,7 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/main.dart' as app;
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/settings_state.dart';
 import 'package:provider/provider.dart';
 
@@ -135,7 +135,7 @@ void main() {
     await tester.tap(favourite.first);
     await tester.pump();
 
-    bool latestDatesMatch(MarketLineChart chart) {
+    bool latestDatesMatch(LineChart chart) {
       final byName = {for (final series in chart.series) series.name: series};
       if (![
         'Default',
@@ -152,9 +152,9 @@ void main() {
     final deadline = DateTime.now().add(const Duration(minutes: 3));
     while (DateTime.now().isBefore(deadline)) {
       await tester.pump(const Duration(milliseconds: 250));
-      final chartFinder = find.byType(MarketLineChart);
+      final chartFinder = find.byType(LineChart);
       if (chartFinder.evaluate().isNotEmpty) {
-        final chart = tester.widget<MarketLineChart>(chartFinder.first);
+        final chart = tester.widget<LineChart>(chartFinder.first);
         final names = chart.series.map((s) => s.name).toSet();
         if (names.containsAll(['Default', 'IBKR Bot', '^IXIC']) &&
             latestDatesMatch(chart) &&
@@ -172,8 +172,7 @@ void main() {
         }
       }
     }
-    final chart =
-        tester.widget<MarketLineChart>(find.byType(MarketLineChart).first);
+    final chart = tester.widget<LineChart>(find.byType(LineChart).first);
     for (final series in chart.series) {
       debugPrint(
         'E2E ${series.name} ${chart.xLabels[series.points.last.column!]} '

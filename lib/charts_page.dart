@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:math' show max, min;
 import 'dart:math';
 
-import 'package:drafter/drafter.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -34,8 +34,6 @@ import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/logging.dart';
 import 'package:market_monk/market_chart_loading.dart';
 import 'package:market_monk/market_data_store.dart';
-import 'package:market_monk/market_line_chart.dart';
-import 'package:market_monk/portfolio_chart_scale.dart';
 import 'package:market_monk/portfolio_period_performance.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/provisional_portfolio.dart';

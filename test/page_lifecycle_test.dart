@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:market_monk/background_network_coordinator.dart';
 import 'package:market_monk/charts_page.dart';
 import 'package:market_monk/market_chart_loading.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/holdings_page.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/main.dart';
@@ -205,7 +205,7 @@ void main() {
     expect(chartPerformanceLoads, greaterThan(0));
     final initialPortfolioLoads = chartPortfolioLoads;
     final initialPerformanceLoads = chartPerformanceLoads;
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('portfolio-tab')));
     await tester.pump();
@@ -216,7 +216,7 @@ void main() {
     expect(chartPortfolioLoads, initialPortfolioLoads);
     expect(chartPerformanceLoads, initialPerformanceLoads);
     expect(find.byType(MarketChartLoading), findsNothing);
-    expect(find.byType(MarketLineChart), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
     await _disposeTestApp(tester);
   });
 

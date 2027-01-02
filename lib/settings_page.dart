@@ -21,7 +21,7 @@ import 'package:market_monk/l10n/app_localizations.dart';
 import 'package:market_monk/settings/automatic_backup_tile.dart';
 import 'package:market_monk/logging.dart';
 import 'package:market_monk/market_data_store.dart';
-import 'package:market_monk/market_line_chart.dart';
+import 'package:line_chart/line_chart.dart';
 import 'package:market_monk/profile_data_repository.dart';
 import 'package:market_monk/settings/color_picker.dart';
 import 'package:market_monk/settings/ibkr_settings_dialog.dart';
@@ -523,7 +523,7 @@ class _SettingsPageState extends State<SettingsPage> {
       child: TickerLine(
         spots: [
           for (var i = 0; i < prices.length; i++)
-            MarketLineChartPoint(i.toDouble(), prices[i], column: i),
+            LineChartPoint(i.toDouble(), prices[i], column: i),
         ],
         dates: [
           for (var i = 0; i < prices.length; i++)
@@ -531,7 +531,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
         candles: [
           for (var i = 0; i < prices.length; i++)
-            MarketCandlePoint(
+            LineChartCandle(
               column: i,
               open: i == 0 ? 80 : prices[i - 1],
               high: math.max(prices[i], i == 0 ? 80 : prices[i - 1]) + 3,
