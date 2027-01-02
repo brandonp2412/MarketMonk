@@ -84,7 +84,7 @@ extension _ChartFavoriteWidgets on ChartsPageState {
         8,
       ),
       child: SizedBox(
-        height: ChartValueChip.height,
+        height: ChartValueChip.heightOf(context),
         child: Align(
           alignment: desktop ? Alignment.center : Alignment.centerLeft,
           child: ListView.separated(

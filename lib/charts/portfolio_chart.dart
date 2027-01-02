@@ -1265,15 +1265,19 @@ extension _ChartPortfolioView on ChartsPageState {
                       constraints: BoxConstraints(
                         maxWidth: historical != null ? 145 : 110,
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          valueText,
-                          const SizedBox(height: 2),
-                          changeText,
-                        ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            valueText,
+                            const SizedBox(height: 2),
+                            changeText,
+                          ],
+                        ),
                       ),
                     ),
                   ),

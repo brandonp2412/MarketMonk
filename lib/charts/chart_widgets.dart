@@ -116,6 +116,20 @@ class ChartValueChip extends StatelessWidget {
   static const double valueHeight = 25;
   static const double height = 56;
 
+  /// Row height for chips, grown with the user's text size.
+  static double heightOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return height -
+        12 -
+        valueHeight +
+        scaler.scale(12) +
+        valueHeightOf(context);
+  }
+
+  /// Height of the value lines, grown with the user's text size.
+  static double valueHeightOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(valueHeight);
+
   final String label;
   final Widget values;
   final bool selected;
@@ -223,7 +237,7 @@ class ChartChipValues extends StatelessWidget {
       _ => pct > 0 ? financialGainColor(context) : financialLossColor(context)
     };
     return SizedBox(
-      height: ChartValueChip.valueHeight,
+      height: ChartValueChip.valueHeightOf(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -244,8 +258,6 @@ class ChartChipValues extends StatelessWidget {
 /// A small card showing a favorited symbol's latest price and selected period change,
 /// used in the favorites row on the portfolio landing view.
 class FavoriteChartCard extends StatelessWidget {
-  static const double _valueHeight = ChartValueChip.valueHeight;
-
   final String symbol;
   final String displayName;
   final DateTime periodStart;
@@ -329,7 +341,10 @@ class FavoriteChartCard extends StatelessWidget {
           builder: (context, snapshot) {
             final candles = snapshot.data;
             if (candles == null || candles.isEmpty) {
-              return const SizedBox(height: _valueHeight, width: 14);
+              return SizedBox(
+                height: ChartValueChip.valueHeightOf(context),
+                width: 14,
+              );
             }
             final range = visibleRange;
             final visibleCandles = range == null
@@ -342,7 +357,10 @@ class FavoriteChartCard extends StatelessWidget {
                     )
                     .toList();
             if (visibleCandles.isEmpty) {
-              return const SizedBox(height: _valueHeight, width: 14);
+              return SizedBox(
+                height: ChartValueChip.valueHeightOf(context),
+                width: 14,
+              );
             }
             final price = visibleCandles.first.close /
                 candleCentDivisor(visibleCandles.first);
