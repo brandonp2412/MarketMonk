@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:market_monk/native_sqlite_file.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:market_monk/automatic_backup.dart';
 import 'package:market_monk/background_network_coordinator.dart';
 import 'package:market_monk/backup_archive.dart';
 import 'package:market_monk/crash_logger.dart';
@@ -102,4 +103,14 @@ Future<void> _startApp() async {
       child: const MyApp(),
     ),
   );
+  unawaited(_backupWhenDue(accounts));
+  _backupListener ??= AppLifecycleListener(
+    onResume: () => unawaited(_backupWhenDue(accounts)),
+  );
+}
+
+AppLifecycleListener? _backupListener;
+
+Future<void> _backupWhenDue(AccountManager accounts) async {
+  await automaticBackup.runIfDue(await SqliteSettings.getInstance(), accounts);
 }

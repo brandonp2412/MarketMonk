@@ -95,5 +95,6 @@ flutter {
 }
 
 dependencies {
+    implementation 'androidx.documentfile:documentfile:1.1.0'
     releaseImplementation project(':integration_test')
 }

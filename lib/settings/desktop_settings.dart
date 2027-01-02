@@ -291,6 +291,9 @@ extension _DesktopSettingsView on _SettingsPageState {
           ],
         ),
         const SizedBox(height: 12),
+        if (AutomaticBackup.supported &&
+            _matchesSearch('Data', 'Automatic backups'))
+          const AutomaticBackupTile(contentPadding: EdgeInsets.zero),
         if (_matchesSearch('Data', 'Sync'))
           ListTile(
             contentPadding: EdgeInsets.zero,

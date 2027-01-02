@@ -16,7 +16,9 @@ import 'package:market_monk/bottom_nav.dart';
 import 'package:market_monk/csv_import.dart';
 import 'package:market_monk/ibkr_api.dart';
 import 'package:market_monk/investment_accounting_page.dart';
+import 'package:market_monk/automatic_backup.dart';
 import 'package:market_monk/l10n/app_localizations.dart';
+import 'package:market_monk/settings/automatic_backup_tile.dart';
 import 'package:market_monk/logging.dart';
 import 'package:market_monk/market_data_store.dart';
 import 'package:market_monk/market_line_chart.dart';
@@ -115,6 +117,7 @@ class _SettingsPageState extends State<SettingsPage> {
     'Accounts': ['Manage accounts', 'Currencies', 'Interactive Brokers'],
     'Data': [
       'Export database',
+      'Automatic backups',
       'Import database',
       'Import CSV',
       'Accounting',
@@ -137,6 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
     'Accounts': ['Manage accounts', 'Currencies', 'Interactive Brokers'],
     'Data': [
       'Export database',
+      'Automatic backups',
       'Import database',
       'Import CSV',
       'Accounting',
@@ -205,6 +209,7 @@ class _SettingsPageState extends State<SettingsPage> {
       'Theme' => 'dark light system appearance',
       'Currencies' => 'currency exchange',
       'Export database' => 'backup',
+      'Automatic backups' => 'backup daily schedule automatic',
       'Import database' => 'backup restore',
       'Hide dollar amounts' => 'privacy hide balances mask amounts',
       'Sync' => 'refresh refresh prices update prices',
@@ -871,6 +876,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () => SettingsDataTransfer.exportBackup(context),
               ),
             ),
+          if (AutomaticBackup.supported &&
+              _matchesSearch('Data', 'Automatic backups'))
+            const AutomaticBackupTile(),
           if (_matchesSearch('Data', 'Import database'))
             Tooltip(
               message: context.l10n.text('Import a .sqlite database'),

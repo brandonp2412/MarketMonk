@@ -163,86 +163,96 @@ class DesktopNav extends StatelessWidget {
       width: compact ? 80 : 232,
       color: colors.surfaceContainerLow,
       child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            compact ? 12 : 16,
-            20,
-            compact ? 12 : 16,
-            16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (compact)
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.candlestick_chart_rounded,
-                      color: colors.onPrimaryContainer,
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 12 : 16,
+                    20,
+                    compact ? 12 : 16,
+                    16,
                   ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
+                      if (compact)
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.candlestick_chart_rounded,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: colors.primaryContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.candlestick_chart_rounded,
+                                  color: colors.onPrimaryContainer,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Market Monk',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Icon(
-                          Icons.candlestick_chart_rounded,
-                          color: colors.onPrimaryContainer,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Market Monk',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
+                      const SizedBox(height: 24),
+                      ...tabs.asMap().entries.map(
+                            (entry) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: _DesktopNavItem(
+                                key: Key('desktop-${entry.value}'),
+                                icon: _iconForTab(entry.value),
+                                label: _labelForTab(context, entry.value),
+                                selected: entry.key == currentIndex,
+                                compact: compact,
+                                onTap: () => onTap(entry.key),
+                              ),
+                            ),
+                          ),
+                      const Spacer(),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      _DesktopNavItem(
+                        key: const Key('desktop-SettingsPage'),
+                        icon: Icons.settings_rounded,
+                        label: context.l10n.text('Settings'),
+                        selected: currentIndex == tabs.length,
+                        compact: compact,
+                        onTap: onSettings,
                       ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 24),
-              ...tabs.asMap().entries.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: _DesktopNavItem(
-                        key: Key('desktop-${entry.value}'),
-                        icon: _iconForTab(entry.value),
-                        label: _labelForTab(context, entry.value),
-                        selected: entry.key == currentIndex,
-                        compact: compact,
-                        onTap: () => onTap(entry.key),
-                      ),
-                    ),
-                  ),
-              const Spacer(),
-              const Divider(),
-              const SizedBox(height: 8),
-              _DesktopNavItem(
-                key: const Key('desktop-SettingsPage'),
-                icon: Icons.settings_rounded,
-                label: context.l10n.text('Settings'),
-                selected: currentIndex == tabs.length,
-                compact: compact,
-                onTap: onSettings,
               ),
-            ],
+            ),
           ),
         ),
       ),

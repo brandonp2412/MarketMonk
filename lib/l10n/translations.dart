@@ -234,6 +234,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Datenbankkopie speichern",
     "Report on GitHub": "Auf GitHub melden",
     "Database copy saved": "Datenbankkopie gespeichert",
+    "Automatic backups": "Automatische Backups",
+    "Save a backup each day you use Market Monk":
+        "Jeden Tag, an dem du Market Monk nutzt, ein Backup speichern",
+    "Saved each day to {folder}": "Täglich gespeichert in {folder}",
+    "Backup saved": "Backup gespeichert",
+    "Automatic backup failed": "Automatisches Backup fehlgeschlagen",
   },
   "th": {
     "General": "ทั่วไป",
@@ -459,6 +465,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "บันทึกสำเนาฐานข้อมูล",
     "Report on GitHub": "รายงานบน GitHub",
     "Database copy saved": "บันทึกสำเนาฐานข้อมูลแล้ว",
+    "Automatic backups": "สำรองข้อมูลอัตโนมัติ",
+    "Save a backup each day you use Market Monk":
+        "บันทึกข้อมูลสำรองทุกวันที่คุณใช้ Market Monk",
+    "Saved each day to {folder}": "บันทึกทุกวันไปที่ {folder}",
+    "Backup saved": "บันทึกข้อมูลสำรองแล้ว",
+    "Automatic backup failed": "สำรองข้อมูลอัตโนมัติไม่สำเร็จ",
   },
   "vi": {
     "General": "Chung",
@@ -687,6 +699,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Lưu bản sao cơ sở dữ liệu",
     "Report on GitHub": "Báo cáo trên GitHub",
     "Database copy saved": "Đã lưu bản sao cơ sở dữ liệu",
+    "Automatic backups": "Sao lưu tự động",
+    "Save a backup each day you use Market Monk":
+        "Lưu một bản sao lưu mỗi ngày bạn dùng Market Monk",
+    "Saved each day to {folder}": "Lưu mỗi ngày vào {folder}",
+    "Backup saved": "Đã lưu bản sao lưu",
+    "Automatic backup failed": "Sao lưu tự động không thành công",
   },
   "es": {
     "General": "General",
@@ -921,6 +939,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Guardar copia de la base de datos",
     "Report on GitHub": "Informar en GitHub",
     "Database copy saved": "Copia de la base de datos guardada",
+    "Automatic backups": "Copias de seguridad automáticas",
+    "Save a backup each day you use Market Monk":
+        "Guarda una copia cada día que uses Market Monk",
+    "Saved each day to {folder}": "Se guarda cada día en {folder}",
+    "Backup saved": "Copia de seguridad guardada",
+    "Automatic backup failed": "La copia de seguridad automática falló",
   },
   "fr": {
     "General": "Général",
@@ -1156,6 +1180,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Enregistrer une copie de la base de données",
     "Report on GitHub": "Signaler sur GitHub",
     "Database copy saved": "Copie de la base de données enregistrée",
+    "Automatic backups": "Sauvegardes automatiques",
+    "Save a backup each day you use Market Monk":
+        "Enregistrer une sauvegarde chaque jour où vous utilisez Market Monk",
+    "Saved each day to {folder}": "Enregistrée chaque jour dans {folder}",
+    "Backup saved": "Sauvegarde enregistrée",
+    "Automatic backup failed": "La sauvegarde automatique a échoué",
   },
   "pl": {
     "General": "Ogólne",
@@ -1391,6 +1421,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Zapisz kopię bazy danych",
     "Report on GitHub": "Zgłoś na GitHubie",
     "Database copy saved": "Zapisano kopię bazy danych",
+    "Automatic backups": "Automatyczne kopie zapasowe",
+    "Save a backup each day you use Market Monk":
+        "Zapisuj kopię każdego dnia, gdy używasz Market Monk",
+    "Saved each day to {folder}": "Zapisywane codziennie w {folder}",
+    "Backup saved": "Zapisano kopię zapasową",
+    "Automatic backup failed": "Automatyczna kopia zapasowa nie powiodła się",
   },
   "it": {
     "General": "Generale",
@@ -1625,6 +1661,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Salva copia del database",
     "Report on GitHub": "Segnala su GitHub",
     "Database copy saved": "Copia del database salvata",
+    "Automatic backups": "Backup automatici",
+    "Save a backup each day you use Market Monk":
+        "Salva un backup ogni giorno in cui usi Market Monk",
+    "Saved each day to {folder}": "Salvato ogni giorno in {folder}",
+    "Backup saved": "Backup salvato",
+    "Automatic backup failed": "Backup automatico non riuscito",
   },
   "nl": {
     "General": "Algemeen",
@@ -1859,6 +1901,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Kopie van database opslaan",
     "Report on GitHub": "Melden op GitHub",
     "Database copy saved": "Kopie van database opgeslagen",
+    "Automatic backups": "Automatische back-ups",
+    "Save a backup each day you use Market Monk":
+        "Elke dag dat je Market Monk gebruikt een back-up opslaan",
+    "Saved each day to {folder}": "Elke dag opgeslagen in {folder}",
+    "Backup saved": "Back-up opgeslagen",
+    "Automatic backup failed": "Automatische back-up mislukt",
   },
   "pt-BR": {
     "General": "Geral",
@@ -2090,6 +2138,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Salvar cópia do banco de dados",
     "Report on GitHub": "Relatar no GitHub",
     "Database copy saved": "Cópia do banco de dados salva",
+    "Automatic backups": "Backups automáticos",
+    "Save a backup each day you use Market Monk":
+        "Salve um backup a cada dia em que usar o Market Monk",
+    "Saved each day to {folder}": "Salvo todo dia em {folder}",
+    "Backup saved": "Backup salvo",
+    "Automatic backup failed": "O backup automático falhou",
   },
   "pt-PT": {
     "General": "Geral",
@@ -2323,6 +2377,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Guardar cópia da base de dados",
     "Report on GitHub": "Comunicar no GitHub",
     "Database copy saved": "Cópia da base de dados guardada",
+    "Automatic backups": "Cópias de segurança automáticas",
+    "Save a backup each day you use Market Monk":
+        "Guarde uma cópia em cada dia em que usar o Market Monk",
+    "Saved each day to {folder}": "Guardada todos os dias em {folder}",
+    "Backup saved": "Cópia de segurança guardada",
+    "Automatic backup failed": "A cópia de segurança automática falhou",
   },
   "hi": {
     "General": "सामान्य",
@@ -2554,6 +2614,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "डेटाबेस की कॉपी सहेजें",
     "Report on GitHub": "GitHub पर रिपोर्ट करें",
     "Database copy saved": "डेटाबेस की कॉपी सहेजी गई",
+    "Automatic backups": "स्वचालित बैकअप",
+    "Save a backup each day you use Market Monk":
+        "जिस भी दिन आप Market Monk इस्तेमाल करें, एक बैकअप सहेजें",
+    "Saved each day to {folder}": "हर दिन {folder} में सहेजा जाता है",
+    "Backup saved": "बैकअप सहेजा गया",
+    "Automatic backup failed": "स्वचालित बैकअप विफल रहा",
   },
   "ja": {
     "General": "一般",
@@ -2764,6 +2830,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "データベースのコピーを保存",
     "Report on GitHub": "GitHub で報告",
     "Database copy saved": "データベースのコピーを保存しました",
+    "Automatic backups": "自動バックアップ",
+    "Save a backup each day you use Market Monk":
+        "Market Monk を使った日ごとにバックアップを保存",
+    "Saved each day to {folder}": "毎日 {folder} に保存",
+    "Backup saved": "バックアップを保存しました",
+    "Automatic backup failed": "自動バックアップに失敗しました",
   },
   "ko": {
     "General": "일반",
@@ -2975,6 +3047,11 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "데이터베이스 사본 저장",
     "Report on GitHub": "GitHub에 신고",
     "Database copy saved": "데이터베이스 사본을 저장했습니다",
+    "Automatic backups": "자동 백업",
+    "Save a backup each day you use Market Monk": "Market Monk를 사용하는 날마다 백업 저장",
+    "Saved each day to {folder}": "매일 {folder}에 저장됨",
+    "Backup saved": "백업을 저장했습니다",
+    "Automatic backup failed": "자동 백업에 실패했습니다",
   },
   "ms": {
     "General": "Umum",
@@ -3208,6 +3285,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Simpan salinan pangkalan data",
     "Report on GitHub": "Laporkan di GitHub",
     "Database copy saved": "Salinan pangkalan data disimpan",
+    "Automatic backups": "Sandaran automatik",
+    "Save a backup each day you use Market Monk":
+        "Simpan sandaran setiap hari anda menggunakan Market Monk",
+    "Saved each day to {folder}": "Disimpan setiap hari ke {folder}",
+    "Backup saved": "Sandaran disimpan",
+    "Automatic backup failed": "Sandaran automatik gagal",
   },
   "tr": {
     "General": "Genel",
@@ -3441,6 +3524,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Veritabanı kopyasını kaydet",
     "Report on GitHub": "GitHub'da bildir",
     "Database copy saved": "Veritabanı kopyası kaydedildi",
+    "Automatic backups": "Otomatik yedeklemeler",
+    "Save a backup each day you use Market Monk":
+        "Market Monk'u kullandığın her gün bir yedek kaydet",
+    "Saved each day to {folder}": "Her gün {folder} klasörüne kaydedilir",
+    "Backup saved": "Yedek kaydedildi",
+    "Automatic backup failed": "Otomatik yedekleme başarısız oldu",
   },
   "zh-Hans": {
     "General": "常规",
@@ -3647,6 +3736,11 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "保存数据库副本",
     "Report on GitHub": "在 GitHub 上报告",
     "Database copy saved": "已保存数据库副本",
+    "Automatic backups": "自动备份",
+    "Save a backup each day you use Market Monk": "在你使用 Market Monk 的每一天保存一份备份",
+    "Saved each day to {folder}": "每天保存到 {folder}",
+    "Backup saved": "已保存备份",
+    "Automatic backup failed": "自动备份失败",
   },
   "zh-Hant": {
     "General": "一般",
@@ -3853,6 +3947,11 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "儲存資料庫副本",
     "Report on GitHub": "在 GitHub 上回報",
     "Database copy saved": "已儲存資料庫副本",
+    "Automatic backups": "自動備份",
+    "Save a backup each day you use Market Monk": "在你使用 Market Monk 的每一天儲存一份備份",
+    "Saved each day to {folder}": "每天儲存到 {folder}",
+    "Backup saved": "已儲存備份",
+    "Automatic backup failed": "自動備份失敗",
   },
   "ar": {
     "General": "عام",
@@ -4080,6 +4179,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "حفظ نسخة من قاعدة البيانات",
     "Report on GitHub": "الإبلاغ على GitHub",
     "Database copy saved": "تم حفظ نسخة من قاعدة البيانات",
+    "Automatic backups": "النسخ الاحتياطي التلقائي",
+    "Save a backup each day you use Market Monk":
+        "احفظ نسخة احتياطية في كل يوم تستخدم فيه Market Monk",
+    "Saved each day to {folder}": "تُحفظ كل يوم في {folder}",
+    "Backup saved": "تم حفظ النسخة الاحتياطية",
+    "Automatic backup failed": "فشل النسخ الاحتياطي التلقائي",
   },
   "ru": {
     "General": "Общие",
@@ -4314,6 +4419,13 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Сохранить копию базы данных",
     "Report on GitHub": "Сообщить на GitHub",
     "Database copy saved": "Копия базы данных сохранена",
+    "Automatic backups": "Автоматические резервные копии",
+    "Save a backup each day you use Market Monk":
+        "Сохранять копию каждый день, когда вы пользуетесь Market Monk",
+    "Saved each day to {folder}": "Сохраняется каждый день в {folder}",
+    "Backup saved": "Резервная копия сохранена",
+    "Automatic backup failed":
+        "Не удалось создать автоматическую резервную копию",
   },
   "id": {
     "General": "Umum",
@@ -4547,6 +4659,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Simpan salinan database",
     "Report on GitHub": "Laporkan di GitHub",
     "Database copy saved": "Salinan database disimpan",
+    "Automatic backups": "Cadangan otomatis",
+    "Save a backup each day you use Market Monk":
+        "Simpan cadangan setiap hari Anda memakai Market Monk",
+    "Saved each day to {folder}": "Disimpan setiap hari ke {folder}",
+    "Backup saved": "Cadangan disimpan",
+    "Automatic backup failed": "Pencadangan otomatis gagal",
   },
   "bn": {
     "General": "সাধারণ",
@@ -4775,6 +4893,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "ডেটাবেসের কপি সংরক্ষণ করুন",
     "Report on GitHub": "GitHub-এ রিপোর্ট করুন",
     "Database copy saved": "ডেটাবেসের কপি সংরক্ষিত হয়েছে",
+    "Automatic backups": "স্বয়ংক্রিয় ব্যাকআপ",
+    "Save a backup each day you use Market Monk":
+        "যেদিন Market Monk ব্যবহার করবেন সেদিন একটি ব্যাকআপ সংরক্ষণ করুন",
+    "Saved each day to {folder}": "প্রতিদিন {folder}-এ সংরক্ষিত হয়",
+    "Backup saved": "ব্যাকআপ সংরক্ষিত হয়েছে",
+    "Automatic backup failed": "স্বয়ংক্রিয় ব্যাকআপ ব্যর্থ হয়েছে",
   },
   "ur": {
     "General": "عمومی",
@@ -5005,6 +5129,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "ڈیٹا بیس کی کاپی محفوظ کریں",
     "Report on GitHub": "GitHub پر رپورٹ کریں",
     "Database copy saved": "ڈیٹا بیس کی کاپی محفوظ ہو گئی",
+    "Automatic backups": "خودکار بیک اپ",
+    "Save a backup each day you use Market Monk":
+        "جس دن بھی آپ Market Monk استعمال کریں، ایک بیک اپ محفوظ کریں",
+    "Saved each day to {folder}": "ہر روز {folder} میں محفوظ ہوتا ہے",
+    "Backup saved": "بیک اپ محفوظ ہو گیا",
+    "Automatic backup failed": "خودکار بیک اپ ناکام ہو گیا",
   },
   "fa": {
     "General": "عمومی",
@@ -5237,6 +5367,12 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "ذخیرهٔ نسخه‌ای از پایگاه داده",
     "Report on GitHub": "گزارش در GitHub",
     "Database copy saved": "نسخهٔ پایگاه داده ذخیره شد",
+    "Automatic backups": "پشتیبان‌گیری خودکار",
+    "Save a backup each day you use Market Monk":
+        "هر روزی که از Market Monk استفاده می‌کنید یک نسخهٔ پشتیبان ذخیره شود",
+    "Saved each day to {folder}": "هر روز در {folder} ذخیره می‌شود",
+    "Backup saved": "نسخهٔ پشتیبان ذخیره شد",
+    "Automatic backup failed": "پشتیبان‌گیری خودکار ناموفق بود",
   },
   "uk": {
     "General": "Загальні",
@@ -5471,5 +5607,11 @@ const appTranslations = <String, Map<String, String>>{
     "Save database copy": "Зберегти копію бази даних",
     "Report on GitHub": "Повідомити на GitHub",
     "Database copy saved": "Копію бази даних збережено",
+    "Automatic backups": "Автоматичні резервні копії",
+    "Save a backup each day you use Market Monk":
+        "Зберігати копію щодня, коли ви користуєтеся Market Monk",
+    "Saved each day to {folder}": "Зберігається щодня в {folder}",
+    "Backup saved": "Резервну копію збережено",
+    "Automatic backup failed": "Не вдалося створити автоматичну резервну копію",
   },
 };
