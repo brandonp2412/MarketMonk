@@ -348,60 +348,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Combined sums holdings and cash and stays read only',
-      (tester) async {
-    await seedTestSqlite({});
-    final accounts = await configuredTwoAccounts();
-    for (final name in accounts.accounts) {
-      await accounts.cachePortfolio(
-        name,
-        [cachedPosition()],
-        const IbkrAccountValue(value: 6000, currency: 'USD'),
-        netLiquidationUsd: 6000,
-        cashBalance: const IbkrAccountValue(value: 500, currency: 'USD'),
-        cashUsd: 500,
-      );
-      await accounts.cacheIbkrPerformance(
-        name,
-        await _performanceLoader(accounts.ibkrConfigFor(name), '1Y'),
-      );
-      await accounts.cacheIbkrTradeHistory(
-        name,
-        const IbkrTradeHistory(available: true, trades: []),
-      );
-    }
-    accounts.selectCombinedPortfolio();
-    await tester.pumpWidget(app(accounts, _portfolioPage()));
-    await tester.pumpAndSettle();
-    expect(find.text('2 accounts · Read only'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
-      fmtCurrency(12000),
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const Key('combined-cash-value'))).data,
-      'Cash: ${fmtCurrency(1000)}',
-    );
-    expect(find.byKey(const ValueKey('combined-holding-VOO')), findsOneWidget);
-    expect(find.text(fmtCurrency(11000)), findsOneWidget);
-    expect(accounts.activeAccount, 'Default');
-    await accounts.setAccountHidden('IBKR Bot', true);
-    await tester.pumpAndSettle();
-    expect(find.text('1 accounts · Read only'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
-      fmtCurrency(6000),
-    );
-    await tester.tap(find.byType(ProfilePicker));
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Default'));
-    await tester.pumpAndSettle();
-    expect(accounts.combinedPortfolioSelected, isFalse);
-    expect(find.byKey(const Key('combined-total-value')), findsNothing);
-    expect(tester.takeException(), null);
-  });
-
   testWidgets('Combined never lends one account another account balance',
       (tester) async {
     await seedTestSqlite({'displayCurrency': 'USD'});
@@ -568,7 +514,7 @@ void main() {
   });
 
   testWidgets(
-      'Combined sums visible holdings and cash without changing account',
+      'Combined sums visible holdings and cash, stays read only and exits',
       (tester) async {
     await seedTestSqlite({'displayCurrency': 'USD'});
     final accounts = await configuredTwoAccounts();
@@ -633,6 +579,25 @@ void main() {
     expect(find.text('Allocation'), findsOneWidget);
     expect(find.byType(MarketDonutChart), findsOneWidget);
     expect(find.byKey(const ValueKey('combined-holding-VOO')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    await tester.pumpAndSettle();
+    await accounts.setAccountHidden('IBKR Bot', true);
+    await tester.pumpAndSettle();
+    expect(find.text('1 accounts · Read only'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('combined-total-value'))).data,
+      fmtCurrency(5510),
+    );
+    await tester.tap(find.byType(ProfilePicker));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Default'));
+    await tester.pumpAndSettle();
+    expect(accounts.combinedPortfolioSelected, isFalse);
+    expect(find.byKey(const Key('combined-total-value')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

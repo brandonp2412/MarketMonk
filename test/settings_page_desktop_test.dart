@@ -94,37 +94,36 @@ void main() {
     expect(tester.takeException(), null);
   });
 
-  testWidgets('desktop search matches the settings content width', (
+  testWidgets('search box spans the content area at every width', (
     tester,
   ) async {
     addTearDown(() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
-    await pumpSettings(tester, const Size(1800, 900));
+    // The search box lines up with the settings cards on desktop and keeps
+    // the page padding on phones.
+    for (final (width, height, inset, desktop) in [
+      (1800.0, 900.0, 32.0, true),
+      (1400.0, 900.0, 32.0, true),
+      (430.0, 940.0, 16.0, false),
+    ]) {
+      await pumpSettings(tester, Size(width, height));
 
-    final search = tester.getRect(find.byKey(const Key('settings-search')));
-    final cards = tester.getRect(
-      find.byKey(const Key('desktop-settings-two-column')),
-    );
-    expect(search.left, 32);
-    expect(search.right, 1800 - 32);
-    expect(search.left, closeTo(cards.left, 0.1));
-    expect(search.right, closeTo(cards.right, 0.1));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('mobile search retains its page padding', (tester) async {
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-    await pumpSettings(tester, const Size(430, 940));
-
-    final search = tester.getRect(find.byKey(const Key('settings-search')));
-    expect(search.left, 16);
-    expect(search.right, 414);
-    expect(tester.takeException(), isNull);
+      final at = 'at ${width}px';
+      final search = tester.getRect(find.byKey(const Key('settings-search')));
+      expect(search.left, inset, reason: at);
+      expect(search.right, width - inset, reason: at);
+      expect(search.width, width - inset * 2, reason: at);
+      if (desktop) {
+        final cards = tester.getRect(
+          find.byKey(const Key('desktop-settings-two-column')),
+        );
+        expect(search.left, closeTo(cards.left, 0.1), reason: at);
+        expect(search.right, closeTo(cards.right, 0.1), reason: at);
+      }
+      expect(tester.takeException(), isNull, reason: at);
+    }
   });
 
   testWidgets('mobile Settings clears the floating bottom navigation dock', (
@@ -434,19 +433,6 @@ void main() {
     expect(find.byKey(const Key('settings-candlestick-chart')), findsOneWidget);
     expect(find.byKey(const Key('settings-rolling-average')), findsNothing);
   });
-  testWidgets('desktop settings search stays within content bounds',
-      (tester) async {
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-    await pumpSettings(tester, const Size(1400, 900));
-    expect(
-      tester.getSize(find.byKey(const Key('settings-search'))).width,
-      1400 - 64,
-    );
-  });
-
   testWidgets('date formats include long formats and hex colors persist', (
     tester,
   ) async {

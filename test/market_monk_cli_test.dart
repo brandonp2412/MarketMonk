@@ -12,28 +12,21 @@ void main() {
     expect(args.positionals, ['accounts', 'list']);
   });
 
-  test('--color forces ANSI styling', () {
-    final output = <String>[];
-    final exitCode = MarketMonkCli(
-      out: output.add,
-      err: output.add,
-      color: false,
-    ).run(['--color', '--help']);
+  test('--color and --no-color override the default ANSI styling', () {
+    for (final (flag, defaultColor, matcher) in [
+      ('--color', false, contains('[1;36mMarket Monk CLI[0m')),
+      ('--no-color', true, isNot(contains('['))),
+    ]) {
+      final output = <String>[];
+      final exitCode = MarketMonkCli(
+        out: output.add,
+        err: output.add,
+        color: defaultColor,
+      ).run([flag, '--help']);
 
-    expect(exitCode, 0);
-    expect(output.join('\n'), contains('[1;36mMarket Monk CLI[0m'));
-  });
-
-  test('--no-color disables ANSI styling', () {
-    final output = <String>[];
-    final exitCode = MarketMonkCli(
-      out: output.add,
-      err: output.add,
-      color: true,
-    ).run(['--no-color', '--help']);
-
-    expect(exitCode, 0);
-    expect(output.join('\n'), isNot(contains('[')));
+      expect(exitCode, 0, reason: flag);
+      expect(output.join('\n'), matcher, reason: flag);
+    }
   });
 
   group('trade CRUD', () {

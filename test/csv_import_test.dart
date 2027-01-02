@@ -69,46 +69,39 @@ void main() {
       result = TigerBrokersParser().parse(_tigerCsvMinimal);
     });
 
-    test('parses correct number of trades', () {
+    test('parses the Tiger fixture', () {
       expect(result.trades, hasLength(3));
-    });
 
-    test('BUY trade has positive quantity and tradeType open', () {
+      // "Name (TICKER)" gives the symbol; a comma inside the quoted name stays.
+      final symbols = result.trades.map((t) => t.symbol).toSet();
+      expect(symbols, containsAll(['AAPL', 'META']));
+      final meta = result.trades.firstWhere((t) => t.symbol == 'META');
+      expect(meta.name, contains('Meta Platforms'));
+
       final buy = result.trades.firstWhere(
         (t) => t.symbol == 'AAPL' && t.tradeType == 'open',
       );
       expect(buy.quantity, greaterThan(0));
       expect(buy.quantity, closeTo(10.0, 0.001));
       expect(buy.price, closeTo(150.0, 0.001));
-    });
-
-    test(
-      'SELL trade has negative quantity, tradeType close, and realizedPL',
-      () {
-        final sell = result.trades.firstWhere(
-          (t) => t.symbol == 'AAPL' && t.tradeType == 'close',
-        );
-        expect(sell.quantity, lessThan(0));
-        expect(sell.quantity, closeTo(-5.0, 0.001));
-        expect(sell.price, closeTo(180.0, 0.001));
-        expect(sell.realizedPL, closeTo(150.0, 0.01));
-      },
-    );
-
-    test('commission is stored as positive absolute value', () {
-      final buy = result.trades.firstWhere(
-        (t) => t.symbol == 'AAPL' && t.tradeType == 'open',
-      );
+      // Commission is stored as a positive absolute value.
       expect(buy.commission, closeTo(2.0, 0.001));
-    });
-
-    test('tradeDate is parsed from Trade Time field', () {
-      final buy = result.trades.firstWhere(
-        (t) => t.symbol == 'AAPL' && t.tradeType == 'open',
-      );
+      // tradeDate comes from the multi-line Trade Time field.
       expect(buy.tradeDate.year, 2025);
       expect(buy.tradeDate.month, 3);
       expect(buy.tradeDate.day, 1);
+
+      final sell = result.trades.firstWhere(
+        (t) => t.symbol == 'AAPL' && t.tradeType == 'close',
+      );
+      expect(sell.quantity, lessThan(0));
+      expect(sell.quantity, closeTo(-5.0, 0.001));
+      expect(sell.price, closeTo(180.0, 0.001));
+      expect(sell.realizedPL, closeTo(150.0, 0.01));
+
+      for (final t in result.trades.where((t) => t.tradeType == 'open')) {
+        expect(t.realizedPL, equals(0.0));
+      }
     });
 
     test('skips a trade whose Trade Time date is invalid', () {
@@ -128,16 +121,6 @@ void main() {
       );
     });
 
-    test('symbol extracted correctly from "Name (TICKER)" format', () {
-      final symbols = result.trades.map((t) => t.symbol).toSet();
-      expect(symbols, containsAll(['AAPL', 'META']));
-    });
-
-    test('name extracted correctly (handles comma in quoted name)', () {
-      final meta = result.trades.firstWhere((t) => t.symbol == 'META');
-      expect(meta.name, contains('Meta Platforms'));
-    });
-
     test('supports legacy Tiger rows containing only a ticker symbol', () {
       final legacyCsv = _tigerCsvMinimal.replaceAll('Apple (AAPL)', 'AAPL');
       final legacyResult = TigerBrokersParser().parse(legacyCsv);
@@ -148,43 +131,15 @@ void main() {
       expect(appleTrades, hasLength(2));
       expect(appleTrades.every((trade) => trade.name == 'AAPL'), isTrue);
     });
-
-    test('open trades have realizedPL == 0', () {
-      for (final t in result.trades.where((t) => t.tradeType == 'open')) {
-        expect(t.realizedPL, equals(0.0));
-      }
-    });
   });
 
   // ─── TigerBrokersParser — fully-closed position ────────────────────────────
-  group('TigerBrokersParser — closed position (no holdings row)', () {
-    late ParseResult result;
-
-    setUpAll(() {
-      result = TigerBrokersParser().parse(_closedPositionCsv);
-    });
-
-    test('produces two trades for the fully-closed NVDA position', () {
-      expect(result.trades, hasLength(2));
-    });
-
-    test('sell trade for closed position has correct realizedPL', () {
-      final sell = result.trades.firstWhere((t) => t.tradeType == 'close');
-      expect(sell.realizedPL, closeTo(1000.0, 0.01));
-    });
-  });
-
-  // ─── TigerBrokersParser — empty / malformed CSV ────────────────────────────
-  group('TigerBrokersParser — empty CSV', () {
-    test('empty CSV returns empty ParseResult without throwing', () {
-      final result = TigerBrokersParser().parse(_emptyCsv);
-      expect(result.trades, isEmpty);
-    });
-
-    test('completely empty string returns empty ParseResult', () {
-      final result = TigerBrokersParser().parse('');
-      expect(result.trades, isEmpty);
-    });
+  test('Tiger fully-closed NVDA position keeps both trades and realized P/L',
+      () {
+    final result = TigerBrokersParser().parse(_closedPositionCsv);
+    expect(result.trades, hasLength(2));
+    final sell = result.trades.firstWhere((t) => t.tradeType == 'close');
+    expect(sell.realizedPL, closeTo(1000.0, 0.01));
   });
 
   // ─── InteractiveBrokersParser — trades ────────────────────────────────────
@@ -195,11 +150,21 @@ void main() {
       result = InteractiveBrokersParser().parse(_ibkrCsvMinimal);
     });
 
-    test('parses only STK EXECUTION rows (skips CASH row)', () {
+    test('parses the IBKR fixture', () {
+      // Only STK EXECUTION rows are kept; the CASH row is skipped.
       expect(result.trades, hasLength(3));
-    });
 
-    test('BUY rows produce positive quantity and tradeType open', () {
+      final first = result.trades.first;
+      // Symbol and name come from their dedicated columns.
+      expect(first.symbol, 'AAPL');
+      expect(first.name, 'APPLE INC');
+      expect(first.rawCurrency, 'USD');
+      expect(first.brokerConid, 12345);
+      // TradeDate is parsed from YYYYMMDD.
+      expect(first.tradeDate.year, 2026);
+      expect(first.tradeDate.month, 4);
+      expect(first.tradeDate.day, 13);
+
       final buys = result.trades
           .where((t) => t.symbol == 'AAPL' && t.tradeType == 'open')
           .toList();
@@ -207,24 +172,18 @@ void main() {
       for (final t in buys) {
         expect(t.quantity, greaterThan(0));
       }
-    });
+      final buy = buys.firstWhere((t) => t.quantity > 9);
+      // Commission is stored as a positive absolute value.
+      expect(buy.commission, closeTo(1.0, 0.001));
 
-    test('SELL row produces negative quantity and tradeType close', () {
       final sell = result.trades.firstWhere((t) => t.tradeType == 'close');
       expect(sell.quantity, closeTo(-8.0, 0.001));
       expect(sell.price, closeTo(175.0, 0.001));
-    });
 
-    test('preserves execution currency and contract ID', () {
-      expect(result.trades.first.rawCurrency, 'USD');
-      expect(result.trades.first.brokerConid, 12345);
-    });
-
-    test('commission stored as positive absolute value', () {
-      final buy = result.trades.firstWhere(
-        (t) => t.symbol == 'AAPL' && t.tradeType == 'open' && t.quantity > 9,
-      );
-      expect(buy.commission, closeTo(1.0, 0.001));
+      // Realized P/L is not available per execution.
+      for (final t in result.trades) {
+        expect(t.realizedPL, equals(0.0));
+      }
     });
 
     test('parses current Flex Query price and commission column names', () {
@@ -243,13 +202,6 @@ void main() {
       expect(buy.commission, closeTo(1.0, 0.001));
     });
 
-    test('TradeDate parsed correctly from YYYYMMDD format', () {
-      final buy = result.trades.first;
-      expect(buy.tradeDate.year, 2026);
-      expect(buy.tradeDate.month, 4);
-      expect(buy.tradeDate.day, 13);
-    });
-
     test('skips an execution whose TradeDate is invalid', () {
       final invalidDateCsv = _ibkrCsvMinimal.replaceFirst(
         '"20260414","20260413","NASDAQ","BUY"',
@@ -266,28 +218,24 @@ void main() {
         isEmpty,
       );
     });
-
-    test('symbol and name extracted from dedicated columns', () {
-      final trade = result.trades.first;
-      expect(trade.symbol, 'AAPL');
-      expect(trade.name, 'APPLE INC');
-    });
-
-    test('realizedPL is always 0.0 (not available per execution)', () {
-      for (final t in result.trades) {
-        expect(t.realizedPL, equals(0.0));
-      }
-    });
   });
 
-  group('InteractiveBrokersParser — empty/malformed CSV', () {
-    test('empty string returns empty ParseResult without throwing', () {
-      expect(InteractiveBrokersParser().parse('').trades, isEmpty);
-    });
-
-    test('header-only CSV returns empty ParseResult', () {
-      final headerOnly = _ibkrCsvMinimal.split('\n').first;
-      expect(InteractiveBrokersParser().parse(headerOnly).trades, isEmpty);
+  // ─── Empty / malformed CSV ────────────────────────────────────────────────
+  group('empty/malformed CSV', () {
+    test('empty input returns an empty ParseResult without throwing', () {
+      final cases = <(String, BrokerCsvParser, String)>[
+        ('Tiger statement header only', TigerBrokersParser(), _emptyCsv),
+        ('Tiger empty string', TigerBrokersParser(), ''),
+        ('IBKR empty string', InteractiveBrokersParser(), ''),
+        (
+          'IBKR header-only CSV',
+          InteractiveBrokersParser(),
+          _ibkrCsvMinimal.split('\n').first,
+        ),
+      ];
+      for (final (label, parser, csv) in cases) {
+        expect(parser.parse(csv).trades, isEmpty, reason: label);
+      }
     });
 
     test('truncated execution row is skipped without aborting later trades',

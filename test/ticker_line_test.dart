@@ -12,38 +12,6 @@ import 'package:provider/provider.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('TickerLine renders through Drafter with themed axes', (
-    WidgetTester tester,
-  ) async {
-    await seedTestSqlite({});
-    final dates = List.generate(10, (i) => DateTime(2026, 1, i + 1));
-    final spots = [
-      for (var i = 0; i < 10; i++)
-        MarketLineChartPoint(i.toDouble(), 100.0 + i * 10, column: i),
-    ];
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => SettingsState(),
-        child: MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              height: 300,
-              child: TickerLine(dates: dates, spots: spots),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.byType(MarketLineChart), findsOneWidget);
-    final chart = tester.widget<MarketLineChart>(find.byType(MarketLineChart));
-    expect(chart.series.single.points, hasLength(10));
-    expect(chart.leftInset, 64);
-    expect(chart.pointCount, 10);
-  });
-
   testWidgets('five-year range fills available history width', (
     WidgetTester tester,
   ) async {

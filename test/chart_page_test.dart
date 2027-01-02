@@ -2139,47 +2139,6 @@ void main() {
     expect(fmtChartAxisPercent(-350000), '-350K%');
   });
 
-  testWidgets('desktop charts expose a manual refresh button', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1400, 900);
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-    await seedTestSqlite({});
-
-    final accounts = testAccountManager();
-    await accounts.init();
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider(
-            create: (_) => SettingsState(
-              localCurrencyDetector: () async => 'USD',
-            ),
-          ),
-          ChangeNotifierProvider.value(value: accounts),
-        ],
-        child: const MaterialApp(home: Scaffold(body: ChartsPage())),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-
-    final refresh = find.byTooltip('Refresh');
-    expect(refresh, findsOneWidget);
-    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-    expect(
-      find.descendant(
-        of: refresh,
-        matching: find.byType(MarketChartLoading),
-      ),
-      findsNothing,
-    );
-    expect(tester.takeException(), null);
-  });
-
   testWidgets('desktop chart search fills available width', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1400, 900);

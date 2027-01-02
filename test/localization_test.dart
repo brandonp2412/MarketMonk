@@ -314,27 +314,6 @@ void main() {
     );
   });
 
-  test('legacy Chinese language preference migrates to Simplified Chinese',
-      () async {
-    await seedTestSqlite({
-      'languageCode': 'zh',
-      'visibleCurrencies': ['USD'],
-      'displayCurrency': 'USD',
-      'exchangeRate_USD': 1.0,
-    });
-
-    final settings = SettingsState();
-    await settings.initialized;
-
-    expect(settings.languageCode, 'zh-Hans');
-    expect(
-      settings.locale,
-      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
-    );
-    final prefs = await SqliteSettings.getInstance();
-    expect(prefs.getString('languageCode'), 'zh-Hans');
-  });
-
   test('Portuguese variants resolve and persist independently', () async {
     final settings = SettingsState();
     await settings.initialized;
@@ -364,22 +343,30 @@ void main() {
     );
   });
 
-  test('legacy Portuguese language preference migrates to Brazilian Portuguese',
-      () async {
-    await seedTestSqlite({
-      'languageCode': 'pt',
-      'visibleCurrencies': ['USD'],
-      'displayCurrency': 'USD',
-      'exchangeRate_USD': 1.0,
-    });
+  test('legacy language preferences migrate to a regional variant', () async {
+    for (final (legacy, migrated, locale) in [
+      (
+        'zh',
+        'zh-Hans',
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+      ),
+      ('pt', 'pt-BR', const Locale('pt', 'BR')),
+    ]) {
+      await seedTestSqlite({
+        'languageCode': legacy,
+        'visibleCurrencies': ['USD'],
+        'displayCurrency': 'USD',
+        'exchangeRate_USD': 1.0,
+      });
 
-    final settings = SettingsState();
-    await settings.initialized;
+      final settings = SettingsState();
+      await settings.initialized;
 
-    expect(settings.languageCode, 'pt-BR');
-    expect(settings.locale, const Locale('pt', 'BR'));
-    final prefs = await SqliteSettings.getInstance();
-    expect(prefs.getString('languageCode'), 'pt-BR');
+      expect(settings.languageCode, migrated, reason: legacy);
+      expect(settings.locale, locale, reason: legacy);
+      final prefs = await SqliteSettings.getInstance();
+      expect(prefs.getString('languageCode'), migrated, reason: legacy);
+    }
   });
 
   test(

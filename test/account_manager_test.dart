@@ -28,10 +28,12 @@ void main() {
     });
     final manager = testAccountManager();
     await manager.init();
+    final profileId = manager.activeProfileId;
     await manager.setAccountHidden('Hidden', true);
     manager.selectCombinedPortfolio();
     expect(manager.combinedPortfolioSelected, isTrue);
     expect(manager.activeAccount, 'Brokerage');
+    expect(manager.activeProfileId, profileId);
     expect(manager.visibleAccounts, ['Default', 'Brokerage']);
     expect(
       (await SqliteSettings.getInstance()).getString('activeAccount'),
@@ -132,33 +134,6 @@ void main() {
     await manager.setAccountHidden('Investments', false);
     await manager.init();
     expect(manager.isAccountHidden('Investments'), isFalse);
-  });
-
-  test('Combined preserves the active profile and excludes hidden accounts',
-      () async {
-    await seedTestSqlite({
-      'accounts': ['Default', 'Brokerage'],
-      'activeAccount': 'Brokerage',
-    });
-    final manager = testAccountManager();
-    await manager.init();
-    final profileId = manager.activeProfileId;
-    await manager.setAccountHidden('Default', true);
-    manager.selectCombinedPortfolio();
-    expect(manager.combinedPortfolioSelected, isTrue);
-    expect(manager.visibleAccounts, ['Brokerage']);
-    expect(manager.activeAccount, 'Brokerage');
-    expect(manager.activeProfileId, profileId);
-    expect(
-      (await SqliteSettings.getInstance()).getString('activeAccount'),
-      'Brokerage',
-    );
-    await manager.switchAccount('Brokerage');
-    expect(manager.combinedPortfolioSelected, isFalse);
-    manager.selectCombinedPortfolio();
-    await manager.switchAccount('Default');
-    expect(manager.combinedPortfolioSelected, isFalse);
-    expect(manager.activeAccount, 'Default');
   });
 
   test('repairs a persisted active account that no longer exists', () async {
