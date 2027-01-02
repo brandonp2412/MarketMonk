@@ -641,7 +641,7 @@ packages:
     description:
       path: "."
       ref: HEAD
-      resolved-ref: "6e9ec87d52d28e7d2c1de1d69e62306482fd73b3"
+      resolved-ref: "05e1dc44703b058c9ddc1df8113afb756b390f88"
       url: "https://github.com/brandonp2412/line-chart.git"
     source: git
     version: "0.1.0"
