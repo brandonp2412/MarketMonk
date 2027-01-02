@@ -32,7 +32,7 @@ void main() {
       );
 
       final completeKeys = appTranslations['es']!.keys.toSet();
-      expect(completeKeys, hasLength(183));
+      expect(completeKeys, hasLength(189));
       expect(
         appTranslations['hi']!.keys.toSet(),
         completeKeys,

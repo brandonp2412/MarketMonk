@@ -226,6 +226,14 @@ const appTranslations = <String, Map<String, String>>{
         "Speichere die Abfrage und setze dann Period auf einen benutzerdefinierten Datumsbereich, der deine Transaktionen abdeckt (IBKR begrenzt jeden Lauf auf 1 Jahr).",
     "Set Format to CSV, then Run the query and download the file.":
         "Setze Format auf CSV, führe dann die Abfrage aus und lade die Datei herunter.",
+    "Market Monk couldn't open your data":
+        "Market Monk konnte deine Daten nicht öffnen",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Deine Daten sind noch auf diesem Gerät. Versuche es erneut oder speichere eine Kopie der Datenbank, bevor du die App neu installierst oder ihren Speicher löschst.",
+    "Error message": "Fehlermeldung",
+    "Save database copy": "Datenbankkopie speichern",
+    "Report on GitHub": "Auf GitHub melden",
+    "Database copy saved": "Datenbankkopie gespeichert",
   },
   "th": {
     "General": "ทั่วไป",
@@ -444,6 +452,13 @@ const appTranslations = <String, Map<String, String>>{
         "บันทึกคิวรี จากนั้นตั้ง Period เป็นช่วงวันที่แบบกำหนดเองที่ครอบคลุมการซื้อขายของคุณ (IBKR จำกัดแต่ละครั้งไว้ที่ 1 ปี)",
     "Set Format to CSV, then Run the query and download the file.":
         "ตั้ง Format เป็น CSV จากนั้น Run คิวรีและดาวน์โหลดไฟล์",
+    "Market Monk couldn't open your data": "Market Monk เปิดข้อมูลของคุณไม่ได้",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "ข้อมูลของคุณยังอยู่ในอุปกรณ์นี้ ลองอีกครั้ง หรือบันทึกสำเนาฐานข้อมูลก่อนติดตั้งแอปใหม่หรือล้างพื้นที่จัดเก็บ",
+    "Error message": "ข้อความแสดงข้อผิดพลาด",
+    "Save database copy": "บันทึกสำเนาฐานข้อมูล",
+    "Report on GitHub": "รายงานบน GitHub",
+    "Database copy saved": "บันทึกสำเนาฐานข้อมูลแล้ว",
   },
   "vi": {
     "General": "Chung",
@@ -664,6 +679,14 @@ const appTranslations = <String, Map<String, String>>{
         "Lưu truy vấn, rồi đặt Period thành khoảng ngày tùy chỉnh bao gồm các giao dịch của bạn (IBKR giới hạn mỗi lần chạy trong 1 năm).",
     "Set Format to CSV, then Run the query and download the file.":
         "Đặt Format thành CSV, chạy truy vấn rồi tải tệp xuống.",
+    "Market Monk couldn't open your data":
+        "Market Monk không mở được dữ liệu của bạn",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Dữ liệu của bạn vẫn còn trên thiết bị này. Hãy thử lại, hoặc lưu một bản sao cơ sở dữ liệu trước khi cài lại ứng dụng hay xóa bộ nhớ của ứng dụng.",
+    "Error message": "Thông báo lỗi",
+    "Save database copy": "Lưu bản sao cơ sở dữ liệu",
+    "Report on GitHub": "Báo cáo trên GitHub",
+    "Database copy saved": "Đã lưu bản sao cơ sở dữ liệu",
   },
   "es": {
     "General": "General",
@@ -890,6 +913,14 @@ const appTranslations = <String, Map<String, String>>{
         "Guarda la consulta y establece Period en un intervalo personalizado que cubra tus operaciones (IBKR limita cada ejecución a 1 año).",
     "Set Format to CSV, then Run the query and download the file.":
         "Establece Format en CSV, ejecuta la consulta y descarga el archivo.",
+    "Market Monk couldn't open your data":
+        "Market Monk no pudo abrir tus datos",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Tus datos siguen en este dispositivo. Vuelve a intentarlo o guarda una copia de la base de datos antes de reinstalar la app o borrar su almacenamiento.",
+    "Error message": "Mensaje de error",
+    "Save database copy": "Guardar copia de la base de datos",
+    "Report on GitHub": "Informar en GitHub",
+    "Database copy saved": "Copia de la base de datos guardada",
   },
   "fr": {
     "General": "Général",
@@ -1117,6 +1148,14 @@ const appTranslations = <String, Map<String, String>>{
         "Enregistrez la requête, puis définissez Period sur une plage de dates personnalisée couvrant vos opérations (IBKR limite chaque exécution à 1 an).",
     "Set Format to CSV, then Run the query and download the file.":
         "Définissez Format sur CSV, puis exécutez la requête avec Run et téléchargez le fichier.",
+    "Market Monk couldn't open your data":
+        "Market Monk n'a pas pu ouvrir vos données",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Vos données sont toujours sur cet appareil. Réessayez, ou enregistrez une copie de la base de données avant de réinstaller l'application ou d'effacer son stockage.",
+    "Error message": "Message d'erreur",
+    "Save database copy": "Enregistrer une copie de la base de données",
+    "Report on GitHub": "Signaler sur GitHub",
+    "Database copy saved": "Copie de la base de données enregistrée",
   },
   "pl": {
     "General": "Ogólne",
@@ -1344,6 +1383,14 @@ const appTranslations = <String, Map<String, String>>{
         "Zapisz zapytanie, a następnie ustaw Period na niestandardowy zakres dat obejmujący transakcje (IBKR ogranicza pojedyncze uruchomienie do 1 roku).",
     "Set Format to CSV, then Run the query and download the file.":
         "Ustaw Format na CSV, uruchom zapytanie przyciskiem Run i pobierz plik.",
+    "Market Monk couldn't open your data":
+        "Market Monk nie może otworzyć Twoich danych",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Twoje dane nadal są na tym urządzeniu. Spróbuj ponownie lub zapisz kopię bazy danych, zanim zainstalujesz aplikację od nowa albo wyczyścisz jej pamięć.",
+    "Error message": "Komunikat błędu",
+    "Save database copy": "Zapisz kopię bazy danych",
+    "Report on GitHub": "Zgłoś na GitHubie",
+    "Database copy saved": "Zapisano kopię bazy danych",
   },
   "it": {
     "General": "Generale",
@@ -1570,6 +1617,14 @@ const appTranslations = <String, Map<String, String>>{
         "Salva la query, quindi imposta Period su un intervallo di date personalizzato che includa le tue operazioni (IBKR limita ogni esecuzione a 1 anno).",
     "Set Format to CSV, then Run the query and download the file.":
         "Imposta Format su CSV, quindi fai clic su Run e scarica il file.",
+    "Market Monk couldn't open your data":
+        "Market Monk non è riuscito ad aprire i tuoi dati",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "I tuoi dati sono ancora su questo dispositivo. Riprova oppure salva una copia del database prima di reinstallare l'app o cancellarne i dati.",
+    "Error message": "Messaggio di errore",
+    "Save database copy": "Salva copia del database",
+    "Report on GitHub": "Segnala su GitHub",
+    "Database copy saved": "Copia del database salvata",
   },
   "nl": {
     "General": "Algemeen",
@@ -1796,6 +1851,14 @@ const appTranslations = <String, Map<String, String>>{
         "Sla de query op en stel Period vervolgens in op een aangepast datumbereik dat je transacties omvat (IBKR beperkt elke uitvoering tot 1 jaar).",
     "Set Format to CSV, then Run the query and download the file.":
         "Stel Format in op CSV, voer de query uit met Run en download het bestand.",
+    "Market Monk couldn't open your data":
+        "Market Monk kon je gegevens niet openen",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Je gegevens staan nog op dit apparaat. Probeer het opnieuw of sla een kopie van de database op voordat je de app opnieuw installeert of de opslag wist.",
+    "Error message": "Foutmelding",
+    "Save database copy": "Kopie van database opslaan",
+    "Report on GitHub": "Melden op GitHub",
+    "Database copy saved": "Kopie van database opgeslagen",
   },
   "pt-BR": {
     "General": "Geral",
@@ -2019,6 +2082,14 @@ const appTranslations = <String, Map<String, String>>{
         "Salve a consulta e defina Period como um intervalo de datas personalizado que cubra suas operações (a IBKR limita cada execução a 1 ano).",
     "Set Format to CSV, then Run the query and download the file.":
         "Defina Format como CSV, execute a consulta e baixe o arquivo.",
+    "Market Monk couldn't open your data":
+        "O Market Monk não conseguiu abrir seus dados",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Seus dados ainda estão neste dispositivo. Tente de novo ou salve uma cópia do banco de dados antes de reinstalar o app ou limpar o armazenamento dele.",
+    "Error message": "Mensagem de erro",
+    "Save database copy": "Salvar cópia do banco de dados",
+    "Report on GitHub": "Relatar no GitHub",
+    "Database copy saved": "Cópia do banco de dados salva",
   },
   "pt-PT": {
     "General": "Geral",
@@ -2244,6 +2315,14 @@ const appTranslations = <String, Map<String, String>>{
         "Guarde a consulta e defina Period como um intervalo de datas personalizado que cubra suas transações (a IBKR limita cada execução a 1 ano).",
     "Set Format to CSV, then Run the query and download the file.":
         "Defina Format como CSV, execute a consulta e transfira o ficheiro.",
+    "Market Monk couldn't open your data":
+        "O Market Monk não conseguiu abrir os seus dados",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Os seus dados continuam neste dispositivo. Tente novamente ou guarde uma cópia da base de dados antes de reinstalar a app ou limpar o armazenamento.",
+    "Error message": "Mensagem de erro",
+    "Save database copy": "Guardar cópia da base de dados",
+    "Report on GitHub": "Comunicar no GitHub",
+    "Database copy saved": "Cópia da base de dados guardada",
   },
   "hi": {
     "General": "सामान्य",
@@ -2468,6 +2547,13 @@ const appTranslations = <String, Map<String, String>>{
         "क्वेरी सहेजें, फिर Period को अपने ट्रेडों को कवर करने वाली कस्टम तारीख सीमा पर सेट करें (IBKR हर रन को 1 वर्ष तक सीमित करता है)।",
     "Set Format to CSV, then Run the query and download the file.":
         "Format को CSV पर सेट करें, फिर क्वेरी Run करें और फ़ाइल डाउनलोड करें।",
+    "Market Monk couldn't open your data": "Market Monk आपका डेटा नहीं खोल सका",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "आपका डेटा अभी भी इस डिवाइस पर है। फिर से कोशिश करें, या ऐप दोबारा इंस्टॉल करने या उसका स्टोरेज साफ़ करने से पहले डेटाबेस की एक कॉपी सहेजें।",
+    "Error message": "त्रुटि संदेश",
+    "Save database copy": "डेटाबेस की कॉपी सहेजें",
+    "Report on GitHub": "GitHub पर रिपोर्ट करें",
+    "Database copy saved": "डेटाबेस की कॉपी सहेजी गई",
   },
   "ja": {
     "General": "一般",
@@ -2671,6 +2757,13 @@ const appTranslations = <String, Map<String, String>>{
         "クエリを保存し、Periodを取引を含むカスタム日付範囲に設定します（IBKRでは1回の実行につき最大1年です）。",
     "Set Format to CSV, then Run the query and download the file.":
         "FormatをCSVに設定し、クエリをRunしてファイルをダウンロードします。",
+    "Market Monk couldn't open your data": "Market Monk でデータを開けませんでした",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "データはこの端末に残っています。もう一度試すか、アプリの再インストールやストレージの消去の前にデータベースのコピーを保存してください。",
+    "Error message": "エラーメッセージ",
+    "Save database copy": "データベースのコピーを保存",
+    "Report on GitHub": "GitHub で報告",
+    "Database copy saved": "データベースのコピーを保存しました",
   },
   "ko": {
     "General": "일반",
@@ -2875,6 +2968,13 @@ const appTranslations = <String, Map<String, String>>{
         "쿼리를 저장한 다음 Period를 거래가 포함된 사용자 지정 날짜 범위로 설정합니다(IBKR은 한 번 실행할 때 최대 1년으로 제한합니다).",
     "Set Format to CSV, then Run the query and download the file.":
         "Format을 CSV로 설정한 다음 쿼리를 실행하고 파일을 다운로드합니다.",
+    "Market Monk couldn't open your data": "Market Monk에서 데이터를 열 수 없습니다",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "데이터는 아직 이 기기에 있습니다. 다시 시도하거나, 앱을 다시 설치하거나 저장공간을 지우기 전에 데이터베이스 사본을 저장하세요.",
+    "Error message": "오류 메시지",
+    "Save database copy": "데이터베이스 사본 저장",
+    "Report on GitHub": "GitHub에 신고",
+    "Database copy saved": "데이터베이스 사본을 저장했습니다",
   },
   "ms": {
     "General": "Umum",
@@ -3100,6 +3200,14 @@ const appTranslations = <String, Map<String, String>>{
         "Simpan pertanyaan, kemudian tetapkan Period kepada julat tarikh tersuai yang merangkumi dagangan anda (IBKR mengehadkan setiap pelaksanaan pertanyaan kepada 1 tahun).",
     "Set Format to CSV, then Run the query and download the file.":
         "Tetapkan Format kepada CSV, kemudian jalankan pertanyaan dan muat turun fail.",
+    "Market Monk couldn't open your data":
+        "Market Monk tidak dapat membuka data anda",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Data anda masih ada pada peranti ini. Cuba lagi, atau simpan salinan pangkalan data sebelum anda memasang semula apl atau mengosongkan storannya.",
+    "Error message": "Mesej ralat",
+    "Save database copy": "Simpan salinan pangkalan data",
+    "Report on GitHub": "Laporkan di GitHub",
+    "Database copy saved": "Salinan pangkalan data disimpan",
   },
   "tr": {
     "General": "Genel",
@@ -3326,6 +3434,13 @@ const appTranslations = <String, Map<String, String>>{
         "Sorguyu kaydedin, ardından Period değerini işlemlerinizi kapsayan özel bir tarih aralığına ayarlayın (IBKR her çalıştırmayı 1 yılla sınırlar).",
     "Set Format to CSV, then Run the query and download the file.":
         "Format değerini CSV olarak ayarlayın, ardından sorguyu Run ile çalıştırıp dosyayı indirin.",
+    "Market Monk couldn't open your data": "Market Monk verilerini açamadı",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Verilerin hâlâ bu cihazda. Yeniden dene ya da uygulamayı yeniden yüklemeden veya depolamasını temizlemeden önce veritabanının bir kopyasını kaydet.",
+    "Error message": "Hata mesajı",
+    "Save database copy": "Veritabanı kopyasını kaydet",
+    "Report on GitHub": "GitHub'da bildir",
+    "Database copy saved": "Veritabanı kopyası kaydedildi",
   },
   "zh-Hans": {
     "General": "常规",
@@ -3525,6 +3640,13 @@ const appTranslations = <String, Map<String, String>>{
         "保存查询，然后将 Period 设为涵盖交易的自定义日期范围（IBKR 将每次运行限制为 1 年）。",
     "Set Format to CSV, then Run the query and download the file.":
         "将 Format 设为 CSV，然后运行查询并下载文件。",
+    "Market Monk couldn't open your data": "Market Monk 无法打开你的数据",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "你的数据仍在这台设备上。请重试，或在重新安装应用或清除其存储之前保存一份数据库副本。",
+    "Error message": "错误信息",
+    "Save database copy": "保存数据库副本",
+    "Report on GitHub": "在 GitHub 上报告",
+    "Database copy saved": "已保存数据库副本",
   },
   "zh-Hant": {
     "General": "一般",
@@ -3724,6 +3846,13 @@ const appTranslations = <String, Map<String, String>>{
         "儲存查詢，然後將 Period 設為涵蓋交易的自訂日期範圍（IBKR 將每次執行限制為 1 年）。",
     "Set Format to CSV, then Run the query and download the file.":
         "將 Format 設為 CSV，然後執行查詢並下載檔案。",
+    "Market Monk couldn't open your data": "Market Monk 無法開啟你的資料",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "你的資料仍在這部裝置上。請再試一次，或在重新安裝 App 或清除其儲存空間前先儲存一份資料庫副本。",
+    "Error message": "錯誤訊息",
+    "Save database copy": "儲存資料庫副本",
+    "Report on GitHub": "在 GitHub 上回報",
+    "Database copy saved": "已儲存資料庫副本",
   },
   "ar": {
     "General": "عام",
@@ -3944,6 +4073,13 @@ const appTranslations = <String, Map<String, String>>{
         "احفظ الاستعلام، ثم اضبط Period على نطاق زمني مخصص يغطي صفقاتك (تحد IBKR كل تشغيل بسنة واحدة).",
     "Set Format to CSV, then Run the query and download the file.":
         "اضبط Format على CSV، ثم شغّل الاستعلام ونزّل الملف.",
+    "Market Monk couldn't open your data": "تعذّر على Market Monk فتح بياناتك",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "بياناتك لا تزال على هذا الجهاز. حاول مرة أخرى، أو احفظ نسخة من قاعدة البيانات قبل إعادة تثبيت التطبيق أو مسح مساحة تخزينه.",
+    "Error message": "رسالة الخطأ",
+    "Save database copy": "حفظ نسخة من قاعدة البيانات",
+    "Report on GitHub": "الإبلاغ على GitHub",
+    "Database copy saved": "تم حفظ نسخة من قاعدة البيانات",
   },
   "ru": {
     "General": "Общие",
@@ -4170,6 +4306,14 @@ const appTranslations = <String, Map<String, String>>{
         "Сохраните запрос, затем задайте в Period собственный диапазон дат, охватывающий ваши сделки (IBKR ограничивает каждый запуск одним годом).",
     "Set Format to CSV, then Run the query and download the file.":
         "Установите Format в CSV, затем запустите запрос и скачайте файл.",
+    "Market Monk couldn't open your data":
+        "Market Monk не удалось открыть ваши данные",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Ваши данные всё ещё на этом устройстве. Повторите попытку или сохраните копию базы данных, прежде чем переустанавливать приложение или очищать его хранилище.",
+    "Error message": "Сообщение об ошибке",
+    "Save database copy": "Сохранить копию базы данных",
+    "Report on GitHub": "Сообщить на GitHub",
+    "Database copy saved": "Копия базы данных сохранена",
   },
   "id": {
     "General": "Umum",
@@ -4395,6 +4539,14 @@ const appTranslations = <String, Map<String, String>>{
         "Simpan kueri, lalu atur Period ke rentang tanggal khusus yang mencakup transaksi Anda (IBKR membatasi setiap proses hingga 1 tahun).",
     "Set Format to CSV, then Run the query and download the file.":
         "Atur Format ke CSV, lalu jalankan kueri dan unduh file.",
+    "Market Monk couldn't open your data":
+        "Market Monk tidak dapat membuka data Anda",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Data Anda masih ada di perangkat ini. Coba lagi, atau simpan salinan database sebelum Anda memasang ulang aplikasi atau menghapus penyimpanannya.",
+    "Error message": "Pesan kesalahan",
+    "Save database copy": "Simpan salinan database",
+    "Report on GitHub": "Laporkan di GitHub",
+    "Database copy saved": "Salinan database disimpan",
   },
   "bn": {
     "General": "সাধারণ",
@@ -4615,6 +4767,14 @@ const appTranslations = <String, Map<String, String>>{
         "কোয়েরি সংরক্ষণ করুন, তারপর Period-এ আপনার ট্রেডগুলো অন্তর্ভুক্ত করে একটি কাস্টম তারিখের পরিসর সেট করুন (IBKR প্রতিটি রান সর্বোচ্চ ১ বছরে সীমিত রাখে)।",
     "Set Format to CSV, then Run the query and download the file.":
         "Format-এ CSV সেট করুন, তারপর কোয়েরি Run করে ফাইলটি ডাউনলোড করুন।",
+    "Market Monk couldn't open your data":
+        "Market Monk আপনার ডেটা খুলতে পারেনি",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "আপনার ডেটা এখনও এই ডিভাইসে আছে। আবার চেষ্টা করুন, অথবা অ্যাপটি আবার ইনস্টল করার বা এর স্টোরেজ মুছে ফেলার আগে ডেটাবেসের একটি কপি সংরক্ষণ করুন।",
+    "Error message": "ত্রুটির বার্তা",
+    "Save database copy": "ডেটাবেসের কপি সংরক্ষণ করুন",
+    "Report on GitHub": "GitHub-এ রিপোর্ট করুন",
+    "Database copy saved": "ডেটাবেসের কপি সংরক্ষিত হয়েছে",
   },
   "ur": {
     "General": "عمومی",
@@ -4837,6 +4997,14 @@ const appTranslations = <String, Map<String, String>>{
         "کوئری محفوظ کریں، پھر Period کو اپنی ٹریڈز کا احاطہ کرنے والی حسبِ ضرورت تاریخ کی حد پر مقرر کریں (IBKR ہر رن کو 1 سال تک محدود رکھتا ہے)۔",
     "Set Format to CSV, then Run the query and download the file.":
         "Format کو CSV پر مقرر کریں، پھر کوئری Run کریں اور فائل ڈاؤن لوڈ کریں۔",
+    "Market Monk couldn't open your data":
+        "Market Monk آپ کا ڈیٹا نہیں کھول سکا",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "آپ کا ڈیٹا ابھی بھی اس ڈیوائس پر ہے۔ دوبارہ کوشش کریں، یا ایپ دوبارہ انسٹال کرنے یا اس کی اسٹوریج صاف کرنے سے پہلے ڈیٹا بیس کی ایک کاپی محفوظ کریں۔",
+    "Error message": "خرابی کا پیغام",
+    "Save database copy": "ڈیٹا بیس کی کاپی محفوظ کریں",
+    "Report on GitHub": "GitHub پر رپورٹ کریں",
+    "Database copy saved": "ڈیٹا بیس کی کاپی محفوظ ہو گئی",
   },
   "fa": {
     "General": "عمومی",
@@ -5061,6 +5229,14 @@ const appTranslations = <String, Map<String, String>>{
         "کوئری را ذخیره کنید، سپس Period را روی بازه تاریخی سفارشی پوشش‌دهنده معاملاتتان بگذارید (IBKR هر اجرا را به ۱ سال محدود می‌کند).",
     "Set Format to CSV, then Run the query and download the file.":
         "Format را روی CSV بگذارید، سپس کوئری را Run کنید و فایل را دانلود کنید.",
+    "Market Monk couldn't open your data":
+        "Market Monk نتوانست داده‌های شما را باز کند",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "داده‌های شما هنوز روی این دستگاه است. دوباره تلاش کنید، یا پیش از نصب دوبارهٔ برنامه یا پاک کردن فضای ذخیره‌سازی آن، یک نسخه از پایگاه داده را ذخیره کنید.",
+    "Error message": "پیام خطا",
+    "Save database copy": "ذخیرهٔ نسخه‌ای از پایگاه داده",
+    "Report on GitHub": "گزارش در GitHub",
+    "Database copy saved": "نسخهٔ پایگاه داده ذخیره شد",
   },
   "uk": {
     "General": "Загальні",
@@ -5287,5 +5463,13 @@ const appTranslations = <String, Map<String, String>>{
         "Збережіть запит, потім у Period задайте власний діапазон дат, що охоплює ваші угоди (IBKR обмежує кожен запуск 1 роком).",
     "Set Format to CSV, then Run the query and download the file.":
         "Встановіть Format на CSV, потім запустіть запит через Run і завантажте файл.",
+    "Market Monk couldn't open your data":
+        "Market Monk не вдалося відкрити ваші дані",
+    "Your data is still on this device. Try again, or save a copy of the database before you reinstall the app or clear its storage.":
+        "Ваші дані досі на цьому пристрої. Спробуйте ще раз або збережіть копію бази даних, перш ніж перевстановлювати застосунок чи очищати його сховище.",
+    "Error message": "Повідомлення про помилку",
+    "Save database copy": "Зберегти копію бази даних",
+    "Report on GitHub": "Повідомити на GitHub",
+    "Database copy saved": "Копію бази даних збережено",
   },
 };

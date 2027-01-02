@@ -8,6 +8,15 @@ Database get profileDataDatabase => _profileDataDatabase ??= Database();
 ProfileDataRepository get profileDataRepository =>
     ProfileDataRepository(profileDataDatabase);
 
+/// Closes a database that failed to open, so the next attempt starts fresh.
+Future<void> resetProfileDataDatabase() async {
+  final database = _profileDataDatabase;
+  _profileDataDatabase = null;
+  try {
+    await database?.close();
+  } catch (_) {}
+}
+
 void setProfileDataDatabaseForTesting(Database? database) {
   _profileDataDatabase = database;
 }
